@@ -4,7 +4,7 @@
 
 ## GitHub Pages
 
-PixConverter is deployed on GitHub Pages at [cryptoumit.github.io/PixConverter](https://cryptoumit.github.io/PixConverter/). The site is built and deployed from the `master` or `main` branch with GitHub Actions. In repository settings, set **Pages → Build and deployment → Source** to **GitHub Actions**.
+PixConverter is deployed on GitHub Pages at [cryptoumit.github.io/PixConverter](https://cryptoumit.github.io/PixConverter/). The site is built and deployed from the `master` branch with GitHub Actions. In repository settings, set **Pages → Build and deployment → Source** to **GitHub Actions**.
 
 ## Features
 

@@ -3,14 +3,19 @@ export type ImageInfo = { format: Format; width: number; height: number; preview
 const MIME: Record<Format,string> = { PNG:'image/png', JPEG:'image/jpeg', WEBP:'image/webp', AVIF:'image/avif', SVG:'image/svg+xml' };
 export const ext: Record<Format,string> = { PNG:'png', JPEG:'jpg', WEBP:'webp', AVIF:'avif', SVG:'svg' };
 
+export function detectRasterFormat(bytes: Uint8Array): Format | null {
+  const head = [...bytes];
+  if (head[0]===0x89 && head[1]===0x50 && head[2]===0x4e && head[3]===0x47) return 'PNG';
+  if (head[0]===0xff && head[1]===0xd8) return 'JPEG';
+  if (String.fromCharCode(...head.slice(0,4))==='RIFF' && String.fromCharCode(...head.slice(8,12))==='WEBP') return 'WEBP';
+  if (String.fromCharCode(...head.slice(4,8))==='ftyp' && /avif|avis/.test(String.fromCharCode(...head.slice(8,16)))) return 'AVIF';
+  return null;
+}
+
 export async function inspect(file: File): Promise<ImageInfo> {
   if (file.size > 150 * 1024 * 1024) throw new Error('This file is over the 150 MB safety limit.');
   const buf = new Uint8Array(await file.slice(0, 16).arrayBuffer());
-  const head = [...buf]; let format: Format | null = null;
-  if (head[0]===0x89 && head[1]===0x50 && head[2]===0x4e && head[3]===0x47) format='PNG';
-  else if (head[0]===0xff && head[1]===0xd8) format='JPEG';
-  else if (String.fromCharCode(...head.slice(0,4))==='RIFF' && String.fromCharCode(...head.slice(8,12))==='WEBP') format='WEBP';
-  else if (String.fromCharCode(...head.slice(4,8))==='ftyp' && /avif|avis/.test(String.fromCharCode(...head.slice(8,16)))) format='AVIF';
+  const format = detectRasterFormat(buf);
   if (format) {
     const bitmap = await createImageBitmap(file);
     const {width,height} = bitmap; bitmap.close();
@@ -36,7 +41,7 @@ export async function inspect(file: File): Promise<ImageInfo> {
   return {format:'SVG',width:Math.round(width),height:Math.round(height),preview:URL.createObjectURL(new Blob([safeText],{type:MIME.SVG})),svgText:safeText};
 }
 
-function dimensions(w:number,h:number, maxW:number,maxH:number, keep:boolean, upscale:boolean) {
+export function calculateDimensions(w:number,h:number, maxW:number,maxH:number, keep:boolean, upscale:boolean): [number, number] {
   if (!maxW && !maxH) return [w,h];
   if (!maxW) maxW = keep ? Math.round(maxH*w/h) : w;
   if (!maxH) maxH = keep ? Math.round(maxW*h/w) : h;
@@ -49,7 +54,7 @@ export async function convert(file:File, info:ImageInfo, target:Format, opts:{qu
     const data = await new Promise<string>((resolve,reject)=>{ const r=new FileReader(); r.onload=()=>resolve(String(r.result)); r.onerror=()=>reject(new Error('Could not read image.')); r.readAsDataURL(file); });
     return new Blob([`<svg xmlns="http://www.w3.org/2000/svg" width="${info.width}" height="${info.height}" viewBox="0 0 ${info.width} ${info.height}"><image width="${info.width}" height="${info.height}" href="${data}" preserveAspectRatio="none"/></svg>`],{type:MIME.SVG});
   }
-  const [w,h]=dimensions(info.width,info.height,opts.width,opts.height,opts.keep,opts.upscale);
+  const [w,h]=calculateDimensions(info.width,info.height,opts.width,opts.height,opts.keep,opts.upscale);
   let image:CanvasImageSource;
   if (info.format==='SVG') { const blob=new Blob([info.svgText!],{type:MIME.SVG}); image=await createImageBitmap(blob); }
   else image=await createImageBitmap(file);
