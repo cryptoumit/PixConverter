@@ -55,13 +55,17 @@ export async function convert(file:File, info:ImageInfo, target:Format, opts:{qu
     return new Blob([`<svg xmlns="http://www.w3.org/2000/svg" width="${info.width}" height="${info.height}" viewBox="0 0 ${info.width} ${info.height}"><image width="${info.width}" height="${info.height}" href="${data}" preserveAspectRatio="none"/></svg>`],{type:MIME.SVG});
   }
   const [w,h]=calculateDimensions(info.width,info.height,opts.width,opts.height,opts.keep,opts.upscale);
-  let image:CanvasImageSource;
-  if (info.format==='SVG') { const blob=new Blob([info.svgText!],{type:MIME.SVG}); image=await createImageBitmap(blob); }
-  else image=await createImageBitmap(file);
+  let image:CanvasImageSource, bitmap:ImageBitmap|undefined, svgUrl:string|undefined;
+  if (info.format==='SVG') {
+    svgUrl=URL.createObjectURL(new Blob([info.svgText!],{type:MIME.SVG}));
+    const svgImage=new Image(); svgImage.src=svgUrl;
+    try { await svgImage.decode(); image=svgImage; }
+    catch { URL.revokeObjectURL(svgUrl); throw new Error('This SVG could not be rendered by your browser.'); }
+  } else { bitmap=await createImageBitmap(file); image=bitmap; }
   const canvas=document.createElement('canvas'); canvas.width=w; canvas.height=h;
-  const ctx=canvas.getContext('2d',{alpha:target!=='JPEG'}); if (!ctx) throw new Error('Your browser could not start image processing.');
+  const ctx=canvas.getContext('2d',{alpha:target!=='JPEG'}); if (!ctx) { bitmap?.close(); if(svgUrl)URL.revokeObjectURL(svgUrl); throw new Error('Your browser could not start image processing.'); }
   if(target==='JPEG'){ctx.fillStyle=opts.background;ctx.fillRect(0,0,w,h);}
-  ctx.drawImage(image,0,0,w,h); if ('close' in image) image.close();
+  ctx.drawImage(image,0,0,w,h); bitmap?.close(); if(svgUrl)URL.revokeObjectURL(svgUrl);
   const blob=await new Promise<Blob>((resolve,reject)=>canvas.toBlob(b=>b?resolve(b):reject(new Error(`${target} encoding is unavailable in this browser.`)),MIME[target],opts.quality/100));
   if(blob.type!==MIME[target]) throw new Error(`${target} encoding is unavailable in this browser.`);
   return blob;
