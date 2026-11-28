@@ -1,0 +1,65 @@
+# PixConverter Milestones
+
+This document tracks what is implemented and verified, along with the remaining work to make the MVP more reliable. It reflects the repository state on `master`.
+
+## Completed
+
+### 1. Project foundation
+
+- Set up a static React, TypeScript, and Vite application.
+- Added a responsive, keyboard-accessible interface for importing and converting images.
+- Documented the project architecture, local development commands, privacy model, and format limitations in `README.md` and `AGENTS.md`.
+
+### 2. Local image conversion
+
+- Added file picker and drag-and-drop batch import.
+- Detect PNG, JPEG, WebP, and AVIF inputs by file signature; inspect SVG dimensions and source content.
+- Added raster output as PNG, JPEG, and WebP, with AVIF available when the browser supports it.
+- Added quality controls for lossy formats, resize controls, aspect-ratio handling, no-upscale default, and a JPEG background color.
+- Added a 150 MB file limit and 100 megapixel image limit.
+- Added per-file status and errors, retry for conversion failures, individual downloads, and ZIP batch download.
+- Keep image processing in the browser. No backend or image upload is part of the app.
+
+### 3. SVG support and safety
+
+- Inspect SVGs locally, reject scripts, active content, event handlers, and external resource references.
+- Rasterize SVG inputs through browser image decoding and canvas.
+- Wrap raster inputs in standalone SVGs with an embedded data URI. This does not vectorize or increase source resolution.
+- Preserve SVG content for SVG-to-SVG output after safety checks.
+- Explain raster-to-SVG limitations in the conversion settings and README.
+
+### 4. Downloads and GitHub Pages setup
+
+- Add a local ZIP writer for downloading successful batch results.
+- Configure Vite's repository base path for GitHub Pages builds.
+- Add a GitHub Actions Pages workflow on `master`, using `actions/checkout@v7` and `actions/deploy-pages@v5`.
+- Document the Pages URL and the repository setting needed to deploy with GitHub Actions.
+- Verify the GitHub Pages deployment from the Actions run and confirm the published site.
+
+### 5. Verification completed
+
+- `npm run build` passes locally and with the GitHub Actions base path enabled.
+- `npm test` passes with 13 tests for raster signature detection, resize calculations, ZIP entries, and ZIP CRC.
+- A manual headless Chrome check passed for PNG/JPEG/WebP encoding and decoding, SVG inspection and rasterization, raster-to-SVG embedding, and rejection of unsafe SVG inputs.
+- The manual browser check also exposed and led to a fix for SVG decoding through `createImageBitmap` in Chrome.
+
+## Remaining work
+
+### MVP reliability
+
+- Add repeatable browser integration tests to the project or CI. Current browser conversion checks were run manually and are not part of `npm test`.
+- Add tests for SVG inspection/security, filename collisions, transparency/background behavior, and failure isolation across a batch.
+- Test the actual UI flows on desktop and mobile, including adding/removing files, retrying failures, downloads, and ZIP extraction.
+- Review object URL cleanup on all queue lifecycle paths and make sure large image failures release browser resources.
+
+### Explicitly unsupported for now
+
+- Animated GIF and other animated formats
+- TIFF, BMP, and HEIC/HEIF
+- Guaranteed AVIF decode or encode across browsers
+- Clipboard import, conversion cancellation, and Web Worker processing
+- Genuine raster-to-vector tracing
+
+## Definition of MVP readiness
+
+The MVP is ready when the production build and unit tests pass, core conversions and batch download have repeatable browser coverage, and the interface has been exercised across desktop and mobile sizes. GitHub Pages deployment is verified.

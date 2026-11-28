@@ -35,6 +35,8 @@ npm run build
 npm test
 ```
 
+See [MILESTONES.md](MILESTONES.md) for completed work, verification status, and remaining MVP readiness tasks.
+
 The production build is static and can be hosted on any static file host. There is no server component. The Vite base path is configured for the repository’s `/PixConverter/` Pages URL during GitHub Actions builds.
 
 ## Architecture
