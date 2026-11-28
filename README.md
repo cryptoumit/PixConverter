@@ -2,6 +2,10 @@
 
 **Convert images. Keep them local.** PixConverter is a static, browser-based image converter. Images are inspected, decoded, resized, and encoded on your device. No account, backend, analytics, or image upload is used.
 
+## GitHub Pages
+
+PixConverter is deployed on GitHub Pages at [cryptoumit.github.io/PixConverter](https://cryptoumit.github.io/PixConverter/). The site is built and deployed from the `master` or `main` branch with GitHub Actions. In repository settings, set **Pages → Build and deployment → Source** to **GitHub Actions**.
+
 ## Features
 
 - Batch import by file picker or drag and drop
@@ -31,7 +35,7 @@ npm run build
 npm test
 ```
 
-The production build is static and can be hosted on any static file host. There is no server component.
+The production build is static and can be hosted on any static file host. There is no server component. The Vite base path is configured for the repository’s `/PixConverter/` Pages URL during GitHub Actions builds.
 
 ## Architecture
 
