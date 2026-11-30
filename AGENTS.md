@@ -15,8 +15,10 @@ PixConverter is a static, local-first image conversion utility built with React,
 
 - `src/App.tsx` — import UI, queue state, settings, batch orchestration, and downloads
 - `src/converter.ts` — input detection, SVG safety checks, raster processing, SVG wrapping, and ZIP writing
+- `src/animation.ts` — GIF, APNG, and animated WebP metadata, frame decode/encode, and safety limits
 - `src/style.css` — responsive styling
 - `src/converter.test.ts` — converter utility tests
+- `src/animation.test.ts` — animation metadata and resource-limit tests
 
 Keep conversion and file-format logic in `converter.ts` or focused modules rather than embedding it in UI components.
 
@@ -28,7 +30,9 @@ Keep conversion and file-format logic in `converter.ts` or focused modules rathe
 - AVIF decoding and encoding depend on browser support. Report unavailable encoders instead of silently producing another format.
 - Raster-to-SVG means embedding the original raster as a data URI; it is not vectorization.
 - Treat SVG as untrusted input. Do not inject raw SVG into the application DOM or allow scripts, event handlers, or external resource loads.
-- Keep animated formats, TIFF, BMP, and HEIC/HEIF unsupported until their handling is implemented and verified.
+- Support animation only for GIF, APNG, and WebP unless additional format handling is implemented and tested. Animated AVIF is detected but unsupported.
+- Require explicit first-frame confirmation when converting animations to still formats. Preserve frame timing and repeat count across animated outputs.
+- Keep animated conversion within the 200-frame and 20-million decoded frame-pixel limits; do not decode unbounded animation data.
 - Preserve transparency when the output format supports it. JPEG requires an explicit background color.
 - Revoke generated object URLs when their queue items are removed or cleared.
 

@@ -1,10 +1,13 @@
-export type Format = 'PNG' | 'JPEG' | 'WEBP' | 'AVIF' | 'SVG';
-export type ImageInfo = { format: Format; width: number; height: number; preview: string; svgText?: string };
-const MIME: Record<Format,string> = { PNG:'image/png', JPEG:'image/jpeg', WEBP:'image/webp', AVIF:'image/avif', SVG:'image/svg+xml' };
-export const ext: Record<Format,string> = { PNG:'png', JPEG:'jpg', WEBP:'webp', AVIF:'avif', SVG:'svg' };
+import { checkAnimationBudget, decodeAnimation, encodeAnimation, readGifMetadata, readPngAnimationMetadata, readWebpAnimationMetadata, type Animation, type AnimationFormat, type AnimationMetadata } from './animation';
+
+export type Format = 'PNG' | 'APNG' | 'JPEG' | 'WEBP' | 'GIF' | 'AVIF' | 'SVG';
+export type ImageInfo = { format: Format; width: number; height: number; preview: string; svgText?: string; animated?: boolean; animation?: AnimationMetadata; unsupportedAnimation?: boolean };
+const MIME: Record<Format,string> = { PNG:'image/png', APNG:'image/apng', JPEG:'image/jpeg', WEBP:'image/webp', GIF:'image/gif', AVIF:'image/avif', SVG:'image/svg+xml' };
+export const ext: Record<Format,string> = { PNG:'png', APNG:'png', JPEG:'jpg', WEBP:'webp', GIF:'gif', AVIF:'avif', SVG:'svg' };
 
 export function detectRasterFormat(bytes: Uint8Array): Format | null {
   const head = [...bytes];
+  if (String.fromCharCode(...head.slice(0,6))==='GIF87a' || String.fromCharCode(...head.slice(0,6))==='GIF89a') return 'GIF';
   if (head[0]===0x89 && head[1]===0x50 && head[2]===0x4e && head[3]===0x47) return 'PNG';
   if (head[0]===0xff && head[1]===0xd8) return 'JPEG';
   if (String.fromCharCode(...head.slice(0,4))==='RIFF' && String.fromCharCode(...head.slice(8,12))==='WEBP') return 'WEBP';
@@ -15,15 +18,22 @@ export function detectRasterFormat(bytes: Uint8Array): Format | null {
 export async function inspect(file: File): Promise<ImageInfo> {
   if (file.size > 150 * 1024 * 1024) throw new Error('This file is over the 150 MB safety limit.');
   const buf = new Uint8Array(await file.slice(0, 16).arrayBuffer());
-  const format = detectRasterFormat(buf);
+  let format = detectRasterFormat(buf);
   if (format) {
+    let animation:AnimationMetadata|undefined, unsupportedAnimation=false;
+    if(format==='GIF') animation=readGifMetadata(new Uint8Array(await file.arrayBuffer()));
+    else if(format==='PNG') { const meta=readPngAnimationMetadata(new Uint8Array(await file.arrayBuffer())); if(meta&&meta.frameCount>1){animation=meta;format='APNG';} }
+    else if(format==='WEBP') animation=readWebpAnimationMetadata(new Uint8Array(await file.arrayBuffer()))||undefined;
+    else if(format==='AVIF' && new TextDecoder().decode(new Uint8Array(await file.slice(0,64).arrayBuffer())).includes('avis')) unsupportedAnimation=true;
+    if(animation)checkAnimationBudget(animation.width,animation.height,animation.frameCount);
     const bitmap = await createImageBitmap(file);
     const {width,height} = bitmap; bitmap.close();
     if (!width || !height || width*height > 100_000_000) throw new Error('This image is too large to safely process.');
-    return {format,width,height,preview:URL.createObjectURL(file)};
+    if(animation){if(animation.width && animation.height && (animation.width!==width || animation.height!==height)) throw new Error('Animation dimensions do not match the decoded image.'); animation={...animation,width,height};checkAnimationBudget(width,height,animation.frameCount);}
+    return {format,width,height,preview:URL.createObjectURL(file),animated:!!animation&&animation.frameCount>1,animation,unsupportedAnimation};
   }
   const text = await file.text();
-  if (!/^\s*(?:<\?xml[^>]*>\s*)?<svg[\s>]/i.test(text)) throw new Error('This file is not a supported PNG, JPEG, WebP, AVIF, or SVG image.');
+  if (!/^\s*(?:<\?xml[^>]*>\s*)?<svg[\s>]/i.test(text)) throw new Error('This file is not a supported PNG, JPEG, WebP, GIF, APNG, AVIF, or SVG image.');
   const doc = new DOMParser().parseFromString(text,'image/svg+xml');
   const svg = doc.documentElement;
   if (doc.querySelector('parsererror') || svg.localName !== 'svg') throw new Error('The SVG file is malformed.');
@@ -48,10 +58,58 @@ export function calculateDimensions(w:number,h:number, maxW:number,maxH:number, 
   if (keep) { const scale = Math.min(maxW/w,maxH/h); const safe = upscale ? scale : Math.min(1,scale); return [Math.max(1,Math.round(w*safe)),Math.max(1,Math.round(h*safe))]; }
   return [Math.max(1,upscale?maxW:Math.min(w,maxW)),Math.max(1,upscale?maxH:Math.min(h,maxH))];
 }
+async function readAsDataUrl(file:Blob) {
+  return new Promise<string>((resolve,reject)=>{const r=new FileReader();r.onload=()=>resolve(String(r.result));r.onerror=()=>reject(new Error('Could not read image.'));r.readAsDataURL(file);});
+}
+
+async function firstFrameBlob(file:File) {
+  const bitmap=await createImageBitmap(file);
+  try {const canvas=document.createElement('canvas');canvas.width=bitmap.width;canvas.height=bitmap.height;const ctx=canvas.getContext('2d');if(!ctx)throw new Error('Your browser could not start image processing.');ctx.drawImage(bitmap,0,0);return await new Promise<Blob>((resolve,reject)=>canvas.toBlob(blob=>blob?resolve(blob):reject(new Error('Could not create a still image from the animation.')),'image/png'));}
+  finally {bitmap.close();}
+}
+
+function resizeAnimation(animation:Animation,target:AnimationFormat,opts:{quality:number;width:number;height:number;keep:boolean;upscale:boolean;background:string}) {
+  const [width,height]=calculateDimensions(animation.width,animation.height,opts.width,opts.height,opts.keep,opts.upscale);
+  if(width*height*animation.frames.length>20_000_000)throw new Error('Resizing would exceed the animation memory limit. Choose smaller dimensions.');
+  const source=document.createElement('canvas');source.width=animation.width;source.height=animation.height;
+  const sourceCtx=source.getContext('2d');if(!sourceCtx)throw new Error('Your browser could not start image processing.');
+  const output=document.createElement('canvas');output.width=width;output.height=height;
+  const ctx=output.getContext('2d');if(!ctx)throw new Error('Your browser could not start image processing.');
+  const frames=animation.frames.map(frame=>{
+    const imagePixels=new Uint8ClampedArray(frame.data.length);imagePixels.set(frame.data);
+    sourceCtx.putImageData(new ImageData(imagePixels,animation.width,animation.height),0,0);
+    ctx.clearRect(0,0,width,height);
+    if(target==='GIF'){ctx.fillStyle=opts.background;ctx.fillRect(0,0,width,height);}
+    ctx.drawImage(source,0,0,width,height);
+    return {data:ctx.getImageData(0,0,width,height).data,delay:frame.delay};
+  });
+  return {...animation,width,height,frames};
+}
+
+async function singleFrameAnimation(file:File,info:ImageInfo,format:AnimationFormat):Promise<Animation> {
+  let image:CanvasImageSource,bitmap:ImageBitmap|undefined,url:string|undefined,width:number,height:number;
+  if(info.format==='SVG'){
+    url=URL.createObjectURL(new Blob([info.svgText||await file.text()],{type:'image/svg+xml'}));const svg=new Image();svg.src=url;
+    try{await svg.decode();}catch{URL.revokeObjectURL(url);throw new Error('This SVG could not be rendered by your browser.');}
+    image=svg;width=info.width;height=info.height;
+  }else{bitmap=await createImageBitmap(file);image=bitmap;width=bitmap.width;height=bitmap.height;}
+  try { const canvas=document.createElement('canvas');canvas.width=width;canvas.height=height;const ctx=canvas.getContext('2d');if(!ctx)throw new Error('Your browser could not start image processing.');ctx.drawImage(image,0,0);return {format,width,height,frames:[{data:ctx.getImageData(0,0,width,height).data,delay:100}],loopCount:0}; }
+  finally {bitmap?.close();if(url)URL.revokeObjectURL(url);}
+}
+
 export async function convert(file:File, info:ImageInfo, target:Format, opts:{quality:number;width:number;height:number;keep:boolean;upscale:boolean;background:string}) {
+  if(info.unsupportedAnimation)throw new Error('Animated AVIF input is not supported yet. Convert a still AVIF image or choose a different source.');
+  const canAnimate=target==='GIF'||target==='APNG'||target==='WEBP';
+  if(info.animated&&info.animation){
+    if(canAnimate){const animation=await decodeAnimation(file,info.format as AnimationFormat,info.animation);return encodeAnimation(resizeAnimation(animation,target as AnimationFormat,opts),target as AnimationFormat,opts.quality);}
+    if(target==='SVG'){const still=await firstFrameBlob(file);file=new File([still],file.name.replace(/\.[^.]+$/,'')+'.png',{type:'image/png'});info={format:'PNG',width:info.width,height:info.height,preview:''};}
+  } else if(target==='GIF'||target==='APNG') {
+    const animation=await singleFrameAnimation(file,info,target);
+    return encodeAnimation(resizeAnimation(animation,target,opts),target,opts.quality);
+  }
   if (info.format==='SVG' && target==='SVG') return new Blob([info.svgText || await file.text()],{type:MIME.SVG});
   if (info.format!=='SVG' && target==='SVG') {
-    const data = await new Promise<string>((resolve,reject)=>{ const r=new FileReader(); r.onload=()=>resolve(String(r.result)); r.onerror=()=>reject(new Error('Could not read image.')); r.readAsDataURL(file); });
+    const data = await readAsDataUrl(file);
     return new Blob([`<svg xmlns="http://www.w3.org/2000/svg" width="${info.width}" height="${info.height}" viewBox="0 0 ${info.width} ${info.height}"><image width="${info.width}" height="${info.height}" href="${data}" preserveAspectRatio="none"/></svg>`],{type:MIME.SVG});
   }
   const [w,h]=calculateDimensions(info.width,info.height,opts.width,opts.height,opts.keep,opts.upscale);

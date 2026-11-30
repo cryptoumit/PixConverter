@@ -13,7 +13,7 @@ This document tracks what is implemented and verified, along with the remaining 
 ### 2. Local image conversion
 
 - Added file picker and drag-and-drop batch import.
-- Detect PNG, JPEG, WebP, and AVIF inputs by file signature; inspect SVG dimensions and source content.
+- Detect PNG/APNG, JPEG, WebP, GIF, and AVIF inputs by file signature; inspect SVG dimensions and source content.
 - Added raster output as PNG, JPEG, and WebP, with AVIF available when the browser supports it.
 - Added quality controls for lossy formats, resize controls, aspect-ratio handling, no-upscale default, and a JPEG background color.
 - Added a 150 MB file limit and 100 megapixel image limit.
@@ -39,9 +39,20 @@ This document tracks what is implemented and verified, along with the remaining 
 ### 5. Verification completed
 
 - `npm run build` passes locally and with the GitHub Actions base path enabled.
-- `npm test` passes with 13 tests for raster signature detection, resize calculations, ZIP entries, and ZIP CRC.
+- `npm test` passes with 17 tests for raster and animation metadata, resize calculations, animation budgets, ZIP entries, and ZIP CRC.
 - A manual headless Chrome check passed for PNG/JPEG/WebP encoding and decoding, SVG inspection and rasterization, raster-to-SVG embedding, and rejection of unsafe SVG inputs.
 - The manual browser check also exposed and led to a fix for SVG decoding through `createImageBitmap` in Chrome.
+
+### 6. Animated image conversion
+
+- Add GIF, APNG, and animated WebP input detection and output formats.
+- Decode to a shared full-frame RGBA model and preserve frame order, display delays, and loop count across animated format conversions.
+- Add first-frame-only conversion to still formats, gated by an explicit user confirmation.
+- Add animated input/output limits of 200 frames and 20 million decoded frame-pixels; keep the existing 150 MB file cap.
+- Add local GIF, APNG, and WebP codecs. No image data or codec is fetched from a remote service.
+- Detect animated AVIF and clearly refuse it instead of silently converting its first frame.
+- Add animation format metadata and budget tests. Headless Chrome round-trip checks passed across GIF, APNG, and animated WebP outputs, including frame count, timing, repeat behavior, and still JPEG export.
+- Add third-party codec license texts under `licenses/`.
 
 ## Remaining work
 
@@ -54,7 +65,7 @@ This document tracks what is implemented and verified, along with the remaining 
 
 ### Explicitly unsupported for now
 
-- Animated GIF and other animated formats
+- Animated AVIF, animated SVG, and formats beyond GIF, APNG, and WebP
 - TIFF, BMP, and HEIC/HEIF
 - Guaranteed AVIF decode or encode across browsers
 - Clipboard import, conversion cancellation, and Web Worker processing
@@ -62,4 +73,4 @@ This document tracks what is implemented and verified, along with the remaining 
 
 ## Definition of MVP readiness
 
-The MVP is ready when the production build and unit tests pass, core conversions and batch download have repeatable browser coverage, and the interface has been exercised across desktop and mobile sizes. GitHub Pages deployment is verified.
+The current browser round-trip covers the codec layer, but it is a manual check rather than a committed automated browser test. The MVP is ready when the production build and unit tests pass, core conversions and batch download have repeatable browser coverage, and the interface has been exercised across desktop and mobile sizes. GitHub Pages deployment is verified.
