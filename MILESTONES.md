@@ -39,7 +39,7 @@ This document tracks what is implemented and verified, along with the remaining 
 ### 5. Verification completed
 
 - `npm run build` passes locally and with the GitHub Actions base path enabled.
-- `npm test` passes with 17 tests for raster and animation metadata, resize calculations, animation budgets, ZIP entries, and ZIP CRC.
+- `npm test` passes with 21 tests for raster and animation metadata, HEIF image-sequence detection, resize calculations, animation budgets, ZIP entries, and ZIP CRC.
 - A manual headless Chrome check passed for PNG/JPEG/WebP encoding and decoding, SVG inspection and rasterization, raster-to-SVG embedding, and rejection of unsafe SVG inputs.
 - The manual browser check also exposed and led to a fix for SVG decoding through `createImageBitmap` in Chrome.
 
@@ -54,6 +54,14 @@ This document tracks what is implemented and verified, along with the remaining 
 - Add animation format metadata and budget tests. Headless Chrome round-trip checks passed across GIF, APNG, and animated WebP outputs, including frame count, timing, repeat behavior, and still JPEG export.
 - Add third-party codec license texts under `licenses/`.
 
+### 7. HEIC/HEIF input
+
+- Detect HEIC/HEIF brands from the ISO Base Media File Format signature.
+- Decode still HEIC/HEIF files locally with lazily loaded, separately replaceable libheif JavaScript/WebAssembly assets and use the decoded PNG for previews and existing conversions.
+- Keep HEIC/HEIF output and image sequences unsupported; animated AVIF is also still unsupported.
+- Include the libheif license notice and license texts under `licenses/`.
+- A headless Chrome smoke check passed against a CC0 HEIC sample: local decode, preview dimensions, and JPEG conversion.
+
 ## Remaining work
 
 ### MVP reliability
@@ -66,7 +74,7 @@ This document tracks what is implemented and verified, along with the remaining 
 ### Explicitly unsupported for now
 
 - Animated AVIF, animated SVG, and formats beyond GIF, APNG, and WebP
-- TIFF, BMP, and HEIC/HEIF
+- TIFF and BMP
 - Guaranteed AVIF decode or encode across browsers
 - Clipboard import, conversion cancellation, and Web Worker processing
 - Genuine raster-to-vector tracing

@@ -1,9 +1,9 @@
 import { checkAnimationBudget, decodeAnimation, encodeAnimation, readGifMetadata, readPngAnimationMetadata, readWebpAnimationMetadata, type Animation, type AnimationFormat, type AnimationMetadata } from './animation';
 
-export type Format = 'PNG' | 'APNG' | 'JPEG' | 'WEBP' | 'GIF' | 'AVIF' | 'SVG';
-export type ImageInfo = { format: Format; width: number; height: number; preview: string; svgText?: string; animated?: boolean; animation?: AnimationMetadata; unsupportedAnimation?: boolean };
-const MIME: Record<Format,string> = { PNG:'image/png', APNG:'image/apng', JPEG:'image/jpeg', WEBP:'image/webp', GIF:'image/gif', AVIF:'image/avif', SVG:'image/svg+xml' };
-export const ext: Record<Format,string> = { PNG:'png', APNG:'png', JPEG:'jpg', WEBP:'webp', GIF:'gif', AVIF:'avif', SVG:'svg' };
+export type Format = 'PNG' | 'APNG' | 'JPEG' | 'WEBP' | 'GIF' | 'AVIF' | 'HEIC' | 'SVG';
+export type ImageInfo = { format: Format; width: number; height: number; preview: string; svgText?: string; decodedBlob?: Blob; animated?: boolean; animation?: AnimationMetadata; unsupportedAnimation?: boolean };
+const MIME: Record<Format,string> = { PNG:'image/png', APNG:'image/apng', JPEG:'image/jpeg', WEBP:'image/webp', GIF:'image/gif', AVIF:'image/avif', HEIC:'image/heic', SVG:'image/svg+xml' };
+export const ext: Record<Format,string> = { PNG:'png', APNG:'png', JPEG:'jpg', WEBP:'webp', GIF:'gif', AVIF:'avif', HEIC:'heic', SVG:'svg' };
 
 export function detectRasterFormat(bytes: Uint8Array): Format | null {
   const head = [...bytes];
@@ -12,13 +12,32 @@ export function detectRasterFormat(bytes: Uint8Array): Format | null {
   if (head[0]===0xff && head[1]===0xd8) return 'JPEG';
   if (String.fromCharCode(...head.slice(0,4))==='RIFF' && String.fromCharCode(...head.slice(8,12))==='WEBP') return 'WEBP';
   if (String.fromCharCode(...head.slice(4,8))==='ftyp' && /avif|avis/.test(String.fromCharCode(...head.slice(8,16)))) return 'AVIF';
+  if (String.fromCharCode(...head.slice(4,8))==='ftyp' && /heic|heif|heix|hevc|hevx|heim|heis|hevm|hevs|mif1|msf1/.test(String.fromCharCode(...head.slice(8,16)))) return 'HEIC';
   return null;
+}
+
+export function detectHeifSequence(bytes: Uint8Array) {
+  if(String.fromCharCode(...bytes.slice(4,8))!=='ftyp') return false;
+  for(let offset=8;offset+4<=bytes.length;offset+=4){
+    if(offset===12)continue;
+    if(String.fromCharCode(...bytes.slice(offset,offset+4))==='msf1')return true;
+  }
+  return false;
 }
 
 export async function inspect(file: File): Promise<ImageInfo> {
   if (file.size > 150 * 1024 * 1024) throw new Error('This file is over the 150 MB safety limit.');
   const buf = new Uint8Array(await file.slice(0, 16).arrayBuffer());
   let format = detectRasterFormat(buf);
+  if (format==='HEIC') {
+    const header=new Uint8Array(await file.slice(0,128).arrayBuffer());
+    if(detectHeifSequence(header))throw new Error('HEIF image sequences are not supported yet. Choose a still HEIC/HEIF image.');
+    const {decodeHeif,rgbaToPng}=await import('./heic');
+    const decoded=await decodeHeif(file);
+    if(decoded.width*decoded.height>100_000_000) throw new Error('This image is too large to safely process.');
+    const decodedBlob=await rgbaToPng(decoded.width,decoded.height,decoded.data);
+    return {format,width:decoded.width,height:decoded.height,preview:URL.createObjectURL(decodedBlob),decodedBlob};
+  }
   if (format) {
     let animation:AnimationMetadata|undefined, unsupportedAnimation=false;
     if(format==='GIF') animation=readGifMetadata(new Uint8Array(await file.arrayBuffer()));
@@ -98,7 +117,8 @@ async function singleFrameAnimation(file:File,info:ImageInfo,format:AnimationFor
 }
 
 export async function convert(file:File, info:ImageInfo, target:Format, opts:{quality:number;width:number;height:number;keep:boolean;upscale:boolean;background:string}) {
-  if(info.unsupportedAnimation)throw new Error('Animated AVIF input is not supported yet. Convert a still AVIF image or choose a different source.');
+  if(info.unsupportedAnimation)throw new Error('This animated image format is not supported yet. Convert a still image or choose a different source.');
+  if(info.format==='HEIC'&&info.decodedBlob)file=new File([info.decodedBlob],file.name.replace(/\.(heic|heif)$/i,'.png'),{type:'image/png'});
   const canAnimate=target==='GIF'||target==='APNG'||target==='WEBP';
   if(info.animated&&info.animation){
     if(canAnimate){const animation=await decodeAnimation(file,info.format as AnimationFormat,info.animation);return encodeAnimation(resizeAnimation(animation,target as AnimationFormat,opts),target as AnimationFormat,opts.quality);}

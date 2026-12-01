@@ -1,5 +1,5 @@
 import {describe,expect,it} from 'vitest';
-import {calculateDimensions,detectRasterFormat,zipStore} from './converter';
+import {calculateDimensions,detectHeifSequence,detectRasterFormat,zipStore} from './converter';
 
 describe('raster format detection',()=>{
   it.each([
@@ -8,11 +8,22 @@ describe('raster format detection',()=>{
     [[0x52,0x49,0x46,0x46,0,0,0,0,0x57,0x45,0x42,0x50], 'WEBP'],
     [[0,0,0,0,0x66,0x74,0x79,0x70,0x61,0x76,0x69,0x66], 'AVIF'],
     [[0,0,0,0,0x66,0x74,0x79,0x70,0x61,0x76,0x69,0x73], 'AVIF'],
+    [[0,0,0,0,0x66,0x74,0x79,0x70,0x68,0x65,0x69,0x63], 'HEIC'],
+    [[0,0,0,0,0x66,0x74,0x79,0x70,0x6d,0x69,0x66,0x31], 'HEIC'],
   ] as [number[],string][])('detects %s by its signature', (signature,expected)=>{
     expect(detectRasterFormat(new Uint8Array(signature))).toBe(expected);
   });
   it('rejects an unknown signature',()=>{
     expect(detectRasterFormat(new Uint8Array([0,1,2,3,4,5]))).toBeNull();
+  });
+});
+
+describe('HEIF sequence detection',()=>{
+  it('detects an msf1 sequence brand among compatible brands',()=>{
+    expect(detectHeifSequence(new Uint8Array([0,0,0,24,0x66,0x74,0x79,0x70,0x6d,0x69,0x66,0x31,0,0,0,0,0x6d,0x73,0x66,0x31]))).toBe(true);
+  });
+  it('does not classify a still HEIC brand as an image sequence',()=>{
+    expect(detectHeifSequence(new Uint8Array([0,0,0,24,0x66,0x74,0x79,0x70,0x68,0x65,0x69,0x63,0,0,0,0,0x6d,0x69,0x66,0x31]))).toBe(false);
   });
 });
 
