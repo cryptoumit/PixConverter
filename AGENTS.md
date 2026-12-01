@@ -18,9 +18,12 @@ PixConverter is a static, local-first image conversion utility built with React,
 - `src/animation.ts` — GIF, APNG, and animated WebP metadata, frame decode/encode, and safety limits
 - `src/heic.ts` — lazy local HEIC/HEIF decode and PNG preview generation
 - `src/batch.ts` — bounded batch scheduling and cancellation behavior
+- `src/clipboard.ts` — image-only clipboard extraction and local `File` creation
 - `src/style.css` — responsive styling
 - `src/converter.test.ts` — converter utility tests
 - `src/animation.test.ts` — animation metadata and resource-limit tests
+- `src/clipboard.test.ts` — clipboard image filtering and file naming tests
+- `src/batch.test.ts` — batch completion and cancellation tests
 
 Keep conversion and file-format logic in `converter.ts` or focused modules rather than embedding it in UI components.
 
@@ -28,6 +31,7 @@ Keep conversion and file-format logic in `converter.ts` or focused modules rathe
 
 - Process images locally. Never add image uploads, remote processing, analytics, accounts, or image persistence.
 - Do not add runtime network dependencies for core app behavior.
+- Read clipboard contents only after a user action; image clipboard data stays local and text pastes must continue to work in editable fields.
 - Detect formats from file contents where practical; do not claim a format is supported unless the processing path works.
 - AVIF decoding and encoding depend on browser support. Report unavailable encoders instead of silently producing another format.
 - Raster-to-SVG means embedding the original raster as a data URI; it is not vectorization.

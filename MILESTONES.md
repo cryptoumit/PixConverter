@@ -39,7 +39,7 @@ This document tracks what is implemented and verified, along with the remaining 
 ### 5. Verification completed
 
 - `npm run build` passes locally and with the GitHub Actions base path enabled.
-- `npm test` passes with 23 tests for raster and animation metadata, HEIF image-sequence detection, bounded batch cancellation, resize calculations, animation budgets, ZIP entries, and ZIP CRC.
+- `npm test` passes with 26 tests for raster and animation metadata, HEIF image-sequence detection, clipboard image filtering, bounded batch cancellation, resize calculations, animation budgets, ZIP entries, and ZIP CRC.
 - A manual headless Chrome check passed for PNG/JPEG/WebP encoding and decoding, SVG inspection and rasterization, raster-to-SVG embedding, and rejection of unsafe SVG inputs.
 - The manual browser check also exposed and led to a fix for SVG decoding through `createImageBitmap` in Chrome.
 
@@ -69,6 +69,13 @@ This document tracks what is implemented and verified, along with the remaining 
 - Let currently running browser decode/encode work finish, discard its result after cancellation, and report the item as cancelled.
 - Add unit coverage for normal batch completion and cancellation of queued work.
 
+### 9. Clipboard image import
+
+- Add a user-initiated paste button using the Clipboard API where available.
+- Support Ctrl+V / Command+V image paste while PixConverter is focused, without intercepting text pastes in editable fields.
+- Convert clipboard image blobs to local files and reuse the existing inspection and batch queue path.
+- Add tests for image type filtering, file naming, and text-only clipboard data.
+
 ## Remaining work
 
 ### MVP reliability
@@ -83,7 +90,7 @@ This document tracks what is implemented and verified, along with the remaining 
 - Animated AVIF, animated SVG, and formats beyond GIF, APNG, and WebP
 - TIFF and BMP
 - Guaranteed AVIF decode or encode across browsers
-- Clipboard import and Web Worker processing
+- Web Worker processing
 - Genuine raster-to-vector tracing
 
 ## Definition of MVP readiness

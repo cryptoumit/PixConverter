@@ -1,6 +1,7 @@
 import {useEffect,useRef,useState} from 'react';
 import {convert,ext,inspect,zipStore,type Format,type ImageInfo} from './converter';
 import {runBatch} from './batch';
+import {clipboardBlobToFile,filesFromPaste} from './clipboard';
 type Item={id:string;file:File;info?:ImageInfo;status:'checking'|'ready'|'working'|'done'|'error'|'cancelled';result?:Blob;error?:string;outName?:string;outW?:number;outH?:number};
 const formats:Exclude<Format,'HEIC'>[]=['PNG','APNG','JPEG','WEBP','GIF','AVIF','SVG'];
 const fmtName=(f:Format)=>f==='JPEG'?'JPG':f;
@@ -12,6 +13,33 @@ export default function App(){
   const cancelCurrent=useRef<(()=>void)|null>(null);
   const picker=useRef<HTMLInputElement>(null); const done=items.filter(i=>i.status==='done'&&i.result);
   const add=async(files:FileList|File[])=>{const fresh=Array.from(files).map(file=>({id:uid(),file,status:'checking' as const}));setItems(a=>[...a,...fresh]);for(const entry of fresh){try{const info=await inspect(entry.file);setItems(a=>a.map(i=>i.id===entry.id?{...i,info,status:'ready'}:i));}catch(e){setItems(a=>a.map(i=>i.id===entry.id?{...i,status:'error',error:e instanceof Error?e.message:'Could not read image.'}:i));}}};
+  const pasteFromClipboard=async()=>{
+    setNotice('');
+    if(!navigator.clipboard?.read){setNotice('Clipboard reading is unavailable here. Copy an image, then press Ctrl+V or Command+V while PixConverter is focused.');return;}
+    try{
+      const entries=await navigator.clipboard.read();
+      const files:File[]=[];
+      for(const [index,entry] of entries.entries()){
+        const type=entry.types.find(value=>value.startsWith('image/'));
+        if(!type)continue;
+        const file=clipboardBlobToFile(await entry.getType(type),index+1);
+        if(file)files.push(file);
+      }
+      if(!files.length){setNotice('No image was found in the clipboard. Copy an image and try again.');return;}
+      await add(files);
+    }catch{setNotice('Could not read the clipboard. Check browser permission, or copy an image and press Ctrl+V or Command+V while PixConverter is focused.');}
+  };
+  useEffect(()=>{
+    const handlePaste=(event:ClipboardEvent)=>{
+      const target=event.target instanceof HTMLElement?event.target:null;
+      if(target?.isContentEditable||target?.closest('input,textarea,select,[contenteditable="true"]'))return;
+      const files=filesFromPaste(event.clipboardData);
+      if(!files.length)return;
+      event.preventDefault();setNotice('');void add(files);
+    };
+    document.addEventListener('paste',handlePaste);
+    return()=>document.removeEventListener('paste',handlePaste);
+  },[]);
   useEffect(()=>()=>items.forEach(i=>i.info&&URL.revokeObjectURL(i.info.preview)),[]);
   const remove=(id:string)=>setItems(a=>a.filter(i=>{if(i.id===id&&i.info)URL.revokeObjectURL(i.info.preview);return i.id!==id;}));
   const convertAll=async()=>{
@@ -57,7 +85,7 @@ export default function App(){
   return <main className="shell">
     <header className="topbar"><a className="brand" href="#"><span className="brandmark"><Icon name="image"/></span><span>pix<span className="brand-light">converter</span></span></a><div className="local-pill"><Icon name="shield"/><span>Files stay on your device</span></div></header>
     <section className="intro"><div><div className="eyebrow"><span className="live-dot"/> PRIVATE BY DESIGN</div><h1>Convert images.<br/><span>Keep them local.</span></h1><p>A simple, private workspace for your images. Nothing leaves your device.</p></div><div className="intro-art"><div className="art-halo"/><div className="art-card art-back"><i/><i/><i/></div><div className="art-card art-front"><div className="art-sun"/><div className="art-mountain"/><div className="art-mountain second"/></div><div className="art-badge"><Icon name="spark"/></div></div></section>
-    <section className={`dropzone ${drag?'dragging':''}`} onDragOver={e=>{e.preventDefault();setDrag(true);}} onDragLeave={()=>setDrag(false)} onDrop={e=>{e.preventDefault();setDrag(false);void add(e.dataTransfer.files);}}><input ref={picker} type="file" accept=".png,.apng,.jpg,.jpeg,.webp,.gif,.avif,.heic,.heif,.svg,image/png,image/apng,image/jpeg,image/webp,image/gif,image/avif,image/heic,image/heif,image/svg+xml" multiple hidden onChange={e=>{if(e.target.files)void add(e.target.files);e.target.value='';}}/><div className="upload-icon"><Icon name="plus"/></div><div><h2>Drop your images here</h2><p>or <button className="text-button" onClick={()=>picker.current?.click()}>browse files</button> from your device</p><small>{supported}</small></div><button className="browse-button" onClick={()=>picker.current?.click()}>Choose images <span>↗</span></button></section>
+    <section className={`dropzone ${drag?'dragging':''}`} onDragOver={e=>{e.preventDefault();setDrag(true);}} onDragLeave={()=>setDrag(false)} onDrop={e=>{e.preventDefault();setDrag(false);void add(e.dataTransfer.files);}}><input ref={picker} type="file" accept=".png,.apng,.jpg,.jpeg,.webp,.gif,.avif,.heic,.heif,.svg,image/png,image/apng,image/jpeg,image/webp,image/gif,image/avif,image/heic,image/heif,image/svg+xml" multiple hidden onChange={e=>{if(e.target.files)void add(e.target.files);e.target.value='';}}/><div className="upload-icon"><Icon name="plus"/></div><div><h2>Drop your images here</h2><p>or <button className="text-button" onClick={()=>picker.current?.click()}>browse files</button> from your device</p><small>{supported}</small></div><div className="drop-actions"><button className="paste-button" onClick={()=>void pasteFromClipboard()}>Paste image</button><button className="browse-button" onClick={()=>picker.current?.click()}>Choose images <span>↗</span></button></div></section>
     <div className="workspace">
       <section className="queue-panel"><div className="section-head"><div><span className="eyebrow">YOUR WORKSPACE</span><h2>Image queue <span className="count">{items.length}</span></h2></div>{items.length>0&&<button className="clear-button" disabled={busy} onClick={()=>{items.forEach(i=>i.info&&URL.revokeObjectURL(i.info.preview));setItems([]);}}>Clear all</button>}</div>
         {items.length===0?<div className="empty-state"><div className="empty-stack"><span/><span/><span><Icon name="image"/></span></div><b>Your images will show up here</b><p>Start by adding one or more images above.</p></div>:<div className="file-list">{items.map(i=><article className="file-row" key={i.id}><div className="thumb">{i.info?<img src={i.info.preview} alt=""/>:<Icon name="image"/>}</div><div className="file-main"><div className="file-name" title={i.file.name}>{i.file.name}</div><div className="file-meta">{i.status==='done'&&i.result?`${fmtName(target)} · ${i.outW} × ${i.outH} · ${size(i.result.size)} (${i.result.size<=i.file.size?'−':'+'}${size(Math.abs(i.file.size-i.result.size))})`:i.info?`${i.info.format==='SVG'?'VECTOR SVG':i.info.format}${i.info.animated&&i.info.animation?` · ${i.info.animation.frameCount} frames`:''} · ${i.info.width} × ${i.info.height} · ${size(i.file.size)}`:size(i.file.size)}</div>{i.error&&<div className="error-text">{i.error}</div>}</div><div className={`status ${i.status}`}><span/>{i.status==='ready'?'Ready':i.status==='working'?'Converting':i.status==='done'?'Done':i.status==='error'?'Needs attention':i.status==='checking'?'Checking':i.status==='cancelled'?'Cancelled':'Queued'}</div>{i.status==='done'&&i.result?<button className="icon-button" aria-label={`Download ${i.outName}`} onClick={()=>download(i)}><Icon name="download"/></button>:null}<button className="icon-button remove" aria-label={`Remove ${i.file.name}`} disabled={busy} onClick={()=>remove(i.id)}><Icon name="x"/></button></article>)}</div>}
