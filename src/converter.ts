@@ -1,9 +1,9 @@
 import { checkAnimationBudget, decodeAnimation, encodeAnimation, readGifMetadata, readPngAnimationMetadata, readWebpAnimationMetadata, type Animation, type AnimationFormat, type AnimationMetadata } from './animation';
 
-export type Format = 'PNG' | 'APNG' | 'JPEG' | 'WEBP' | 'GIF' | 'AVIF' | 'HEIC' | 'SVG';
+export type Format = 'PNG' | 'APNG' | 'JPEG' | 'WEBP' | 'GIF' | 'BMP' | 'AVIF' | 'HEIC' | 'SVG';
 export type ImageInfo = { format: Format; width: number; height: number; preview: string; svgText?: string; decodedBlob?: Blob; animated?: boolean; animation?: AnimationMetadata; unsupportedAnimation?: boolean };
-const MIME: Record<Format,string> = { PNG:'image/png', APNG:'image/apng', JPEG:'image/jpeg', WEBP:'image/webp', GIF:'image/gif', AVIF:'image/avif', HEIC:'image/heic', SVG:'image/svg+xml' };
-export const ext: Record<Format,string> = { PNG:'png', APNG:'png', JPEG:'jpg', WEBP:'webp', GIF:'gif', AVIF:'avif', HEIC:'heic', SVG:'svg' };
+const MIME: Record<Format,string> = { PNG:'image/png', APNG:'image/apng', JPEG:'image/jpeg', WEBP:'image/webp', GIF:'image/gif', BMP:'image/bmp', AVIF:'image/avif', HEIC:'image/heic', SVG:'image/svg+xml' };
+export const ext: Record<Format,string> = { PNG:'png', APNG:'png', JPEG:'jpg', WEBP:'webp', GIF:'gif', BMP:'bmp', AVIF:'avif', HEIC:'heic', SVG:'svg' };
 
 export function detectRasterFormat(bytes: Uint8Array): Format | null {
   const head = [...bytes];
@@ -11,6 +11,7 @@ export function detectRasterFormat(bytes: Uint8Array): Format | null {
   if (head[0]===0x89 && head[1]===0x50 && head[2]===0x4e && head[3]===0x47) return 'PNG';
   if (head[0]===0xff && head[1]===0xd8) return 'JPEG';
   if (String.fromCharCode(...head.slice(0,4))==='RIFF' && String.fromCharCode(...head.slice(8,12))==='WEBP') return 'WEBP';
+  if (head[0]===0x42&&head[1]===0x4d) return 'BMP';
   if (String.fromCharCode(...head.slice(4,8))==='ftyp' && /avif|avis/.test(String.fromCharCode(...head.slice(8,16)))) return 'AVIF';
   if (String.fromCharCode(...head.slice(4,8))==='ftyp' && /heic|heif|heix|hevc|hevx|heim|heis|hevm|hevs|mif1|msf1/.test(String.fromCharCode(...head.slice(8,16)))) return 'HEIC';
   return null;
@@ -29,6 +30,16 @@ export async function inspect(file: File): Promise<ImageInfo> {
   if (file.size > 150 * 1024 * 1024) throw new Error('This file is over the 150 MB safety limit.');
   const buf = new Uint8Array(await file.slice(0, 16).arrayBuffer());
   let format = detectRasterFormat(buf);
+  if (format==='BMP') {
+    const {decodeBmp}=await import('./bmp');
+    const decoded=decodeBmp(new Uint8Array(await file.arrayBuffer()));
+    const canvas=createProcessingCanvas(decoded.width,decoded.height),context=getProcessingContext(canvas);
+    if(!context)throw new Error('Your browser could not start image processing.');
+    const pixels=new Uint8ClampedArray(decoded.width*decoded.height*4);pixels.set(decoded.data);
+    context.putImageData(new ImageData(pixels,decoded.width,decoded.height),0,0);
+    const decodedBlob=await canvasToBlob(canvas,'image/png');
+    return {format,width:decoded.width,height:decoded.height,preview:URL.createObjectURL(decodedBlob),decodedBlob};
+  }
   if (format==='HEIC') {
     const header=new Uint8Array(await file.slice(0,128).arrayBuffer());
     if(detectHeifSequence(header))throw new Error('HEIF image sequences are not supported yet. Choose a still HEIC/HEIF image.');
@@ -52,7 +63,7 @@ export async function inspect(file: File): Promise<ImageInfo> {
     return {format,width,height,preview:URL.createObjectURL(file),animated:!!animation&&animation.frameCount>1,animation,unsupportedAnimation};
   }
   const text = await file.text();
-  if (!/^\s*(?:<\?xml[^>]*>\s*)?<svg[\s>]/i.test(text)) throw new Error('This file is not a supported PNG, JPEG, WebP, GIF, APNG, AVIF, or SVG image.');
+  if (!/^\s*(?:<\?xml[^>]*>\s*)?<svg[\s>]/i.test(text)) throw new Error('This file is not a supported PNG, JPEG, WebP, GIF, BMP, APNG, HEIC/HEIF, AVIF, or SVG image.');
   const doc = new DOMParser().parseFromString(text,'image/svg+xml');
   const svg = doc.documentElement;
   if (doc.querySelector('parsererror') || svg.localName !== 'svg') throw new Error('The SVG file is malformed.');
@@ -131,7 +142,7 @@ async function singleFrameAnimation(file:File,info:ImageInfo,format:AnimationFor
 
 export async function convert(file:File, info:ImageInfo, target:Format, opts:{quality:number;width:number;height:number;keep:boolean;upscale:boolean;background:string}) {
   if(info.unsupportedAnimation)throw new Error('This animated image format is not supported yet. Convert a still image or choose a different source.');
-  if(info.format==='HEIC'&&info.decodedBlob)file=new File([info.decodedBlob],file.name.replace(/\.(heic|heif)$/i,'.png'),{type:'image/png'});
+  if((info.format==='HEIC'||info.format==='BMP')&&info.decodedBlob)file=new File([info.decodedBlob],file.name.replace(/\.(heic|heif|bmp)$/i,'.png'),{type:'image/png'});
   const canAnimate=target==='GIF'||target==='APNG'||target==='WEBP';
   if(info.animated&&info.animation){
     if(canAnimate){const animation=await decodeAnimation(file,info.format as AnimationFormat,info.animation);return encodeAnimation(resizeAnimation(animation,target as AnimationFormat,opts),target as AnimationFormat,opts.quality);}

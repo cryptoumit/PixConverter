@@ -17,6 +17,7 @@ PixConverter is a static, local-first image conversion utility built with React,
 - `src/converter.ts` — input detection, SVG safety checks, raster processing, SVG wrapping, and ZIP writing
 - `src/animation.ts` — GIF, APNG, and animated WebP metadata, frame decode/encode, and safety limits
 - `src/heic.ts` — lazy local HEIC/HEIF decode and PNG preview generation
+- `src/bmp.ts` — bounded decoding of common Windows BMP variants
 - `src/batch.ts` — bounded batch scheduling and cancellation behavior
 - `src/converter.worker.ts` and `src/workerConversion.ts` — background raster/animation conversion and worker routing
 - `src/clipboard.ts` — image-only clipboard extraction and local `File` creation

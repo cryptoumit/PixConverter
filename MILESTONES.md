@@ -39,7 +39,7 @@ This document tracks what is implemented and verified, along with the remaining 
 ### 5. Verification completed
 
 - `npm run build` passes locally and with the GitHub Actions base path enabled.
-- `npm test` passes with 28 tests for raster and animation metadata, HEIF image-sequence detection, clipboard image filtering, batch cancellation, worker routing, resize calculations, animation budgets, ZIP entries, and ZIP CRC.
+- `npm test` passes with 33 tests for raster and animation metadata, BMP decoding, HEIF image-sequence detection, clipboard image filtering, batch cancellation, worker routing, resize calculations, animation budgets, ZIP entries, and ZIP CRC.
 - A manual headless Chrome check passed for PNG/JPEG/WebP encoding and decoding, SVG inspection and rasterization, raster-to-SVG embedding, and rejection of unsafe SVG inputs.
 - The manual browser check also exposed and led to a fix for SVG decoding through `createImageBitmap` in Chrome.
 
@@ -83,6 +83,13 @@ This document tracks what is implemented and verified, along with the remaining 
 - Keep batch progress and cancellation connected to worker results; active conversions finish and their results are discarded if cancelled.
 - Add worker-routing tests and pass headless Chrome smoke checks for raster-to-JPEG and animated GIF-to-APNG worker conversion.
 
+### 11. BMP input
+
+- Detect BMP files from their `BM` signature and decode supported variants locally to RGBA for previews and existing conversions.
+- Support uncompressed indexed and true-color Windows BMPs at 1, 4, 8, 16, 24, and 32 bits per pixel, plus 16/32-bit bitfield images.
+- Reject RLE-compressed BMPs, malformed headers, truncated pixel data, and images over the existing pixel limit.
+- Keep BMP output unsupported and add BMP decoding tests.
+
 ## Remaining work
 
 ### MVP reliability
@@ -95,7 +102,7 @@ This document tracks what is implemented and verified, along with the remaining 
 ### Explicitly unsupported for now
 
 - Animated AVIF, animated SVG, and formats beyond GIF, APNG, and WebP
-- TIFF and BMP
+- TIFF
 - Guaranteed AVIF decode or encode across browsers
 - Genuine raster-to-vector tracing
 
