@@ -39,7 +39,7 @@ This document tracks what is implemented and verified, along with the remaining 
 ### 5. Verification completed
 
 - `npm run build` passes locally and with the GitHub Actions base path enabled.
-- `npm test` passes with 21 tests for raster and animation metadata, HEIF image-sequence detection, resize calculations, animation budgets, ZIP entries, and ZIP CRC.
+- `npm test` passes with 23 tests for raster and animation metadata, HEIF image-sequence detection, bounded batch cancellation, resize calculations, animation budgets, ZIP entries, and ZIP CRC.
 - A manual headless Chrome check passed for PNG/JPEG/WebP encoding and decoding, SVG inspection and rasterization, raster-to-SVG embedding, and rejection of unsafe SVG inputs.
 - The manual browser check also exposed and led to a fix for SVG decoding through `createImageBitmap` in Chrome.
 
@@ -62,6 +62,13 @@ This document tracks what is implemented and verified, along with the remaining 
 - Include the libheif license notice and license texts under `licenses/`.
 - A headless Chrome smoke check passed against a CC0 HEIC sample: local decode, preview dimensions, and JPEG conversion.
 
+### 8. Batch progress and cancellation
+
+- Show a determinate file-level progress bar as each queued conversion settles.
+- Allow cancellation to stop scheduling queued files and mark them cancelled.
+- Let currently running browser decode/encode work finish, discard its result after cancellation, and report the item as cancelled.
+- Add unit coverage for normal batch completion and cancellation of queued work.
+
 ## Remaining work
 
 ### MVP reliability
@@ -76,7 +83,7 @@ This document tracks what is implemented and verified, along with the remaining 
 - Animated AVIF, animated SVG, and formats beyond GIF, APNG, and WebP
 - TIFF and BMP
 - Guaranteed AVIF decode or encode across browsers
-- Clipboard import, conversion cancellation, and Web Worker processing
+- Clipboard import and Web Worker processing
 - Genuine raster-to-vector tracing
 
 ## Definition of MVP readiness
