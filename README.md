@@ -24,6 +24,8 @@ Still raster conversion uses browser image decoding and canvas encoding. Animati
 
 Batch progress counts files as they finish. Cancelling stops queued files; a file already being decoded or encoded is allowed to finish, and its output is discarded.
 
+Compatible raster and animated conversions run in a Web Worker with `OffscreenCanvas`, keeping the interface responsive. SVG and HEIC/HEIF conversions, animated-to-SVG conversion, and browsers without worker canvas support use the main-thread fallback. The active conversion is not interrupted by cancellation; its result is discarded when it finishes.
+
 Clipboard reads start only after clicking **Paste image**. Keyboard paste imports image clipboard entries while PixConverter is focused and leaves ordinary text pasting in form fields untouched. Clipboard images are processed locally like other imported files.
 
 ## Development
@@ -53,6 +55,7 @@ The production build is static and can be hosted on any static file host. There 
 - `src/animation.ts` parses animated format metadata, decodes/encodes GIF, APNG, and WebP frames, preserves timing and looping, and enforces animation resource limits.
 - `src/heic.ts` loads the separate local libheif assets on demand and decodes still HEIC/HEIF input for previews and conversion.
 - `src/batch.ts` runs conversion jobs with a bounded worker count and stops scheduling queued jobs after cancellation.
+- `src/converter.worker.ts` and `src/workerConversion.ts` run supported conversion jobs off the UI thread and route DOM-based work to the fallback path.
 - `src/clipboard.ts` filters image entries from paste events and creates local `File` objects for the queue.
 - `src/style.css` provides the responsive interface and keyboard focus styling.
 

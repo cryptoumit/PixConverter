@@ -77,23 +77,36 @@ export function calculateDimensions(w:number,h:number, maxW:number,maxH:number, 
   if (keep) { const scale = Math.min(maxW/w,maxH/h); const safe = upscale ? scale : Math.min(1,scale); return [Math.max(1,Math.round(w*safe)),Math.max(1,Math.round(h*safe))]; }
   return [Math.max(1,upscale?maxW:Math.min(w,maxW)),Math.max(1,upscale?maxH:Math.min(h,maxH))];
 }
+type Canvas2D=CanvasRenderingContext2D|OffscreenCanvasRenderingContext2D;
+type ProcessingCanvas=HTMLCanvasElement|OffscreenCanvas;
+function createProcessingCanvas(width:number,height:number):ProcessingCanvas {
+  if(typeof OffscreenCanvas!=='undefined')return new OffscreenCanvas(width,height);
+  const canvas=document.createElement('canvas');canvas.width=width;canvas.height=height;return canvas;
+}
+function getProcessingContext(canvas:ProcessingCanvas,options?:CanvasRenderingContext2DSettings):Canvas2D|null {
+  return canvas.getContext('2d',options) as Canvas2D|null;
+}
+function canvasToBlob(canvas:ProcessingCanvas,type:string,quality?:number):Promise<Blob> {
+  if('convertToBlob' in canvas)return canvas.convertToBlob({type,quality});
+  return new Promise((resolve,reject)=>canvas.toBlob(blob=>blob?resolve(blob):reject(new Error('Could not encode the converted image.')),type,quality));
+}
 async function readAsDataUrl(file:Blob) {
   return new Promise<string>((resolve,reject)=>{const r=new FileReader();r.onload=()=>resolve(String(r.result));r.onerror=()=>reject(new Error('Could not read image.'));r.readAsDataURL(file);});
 }
 
 async function firstFrameBlob(file:File) {
   const bitmap=await createImageBitmap(file);
-  try {const canvas=document.createElement('canvas');canvas.width=bitmap.width;canvas.height=bitmap.height;const ctx=canvas.getContext('2d');if(!ctx)throw new Error('Your browser could not start image processing.');ctx.drawImage(bitmap,0,0);return await new Promise<Blob>((resolve,reject)=>canvas.toBlob(blob=>blob?resolve(blob):reject(new Error('Could not create a still image from the animation.')),'image/png'));}
+  try {const canvas=createProcessingCanvas(bitmap.width,bitmap.height);const ctx=getProcessingContext(canvas);if(!ctx)throw new Error('Your browser could not start image processing.');ctx.drawImage(bitmap,0,0);return await canvasToBlob(canvas,'image/png');}
   finally {bitmap.close();}
 }
 
 function resizeAnimation(animation:Animation,target:AnimationFormat,opts:{quality:number;width:number;height:number;keep:boolean;upscale:boolean;background:string}) {
   const [width,height]=calculateDimensions(animation.width,animation.height,opts.width,opts.height,opts.keep,opts.upscale);
   if(width*height*animation.frames.length>20_000_000)throw new Error('Resizing would exceed the animation memory limit. Choose smaller dimensions.');
-  const source=document.createElement('canvas');source.width=animation.width;source.height=animation.height;
-  const sourceCtx=source.getContext('2d');if(!sourceCtx)throw new Error('Your browser could not start image processing.');
-  const output=document.createElement('canvas');output.width=width;output.height=height;
-  const ctx=output.getContext('2d');if(!ctx)throw new Error('Your browser could not start image processing.');
+  const source=createProcessingCanvas(animation.width,animation.height);
+  const sourceCtx=getProcessingContext(source);if(!sourceCtx)throw new Error('Your browser could not start image processing.');
+  const output=createProcessingCanvas(width,height);
+  const ctx=getProcessingContext(output);if(!ctx)throw new Error('Your browser could not start image processing.');
   const frames=animation.frames.map(frame=>{
     const imagePixels=new Uint8ClampedArray(frame.data.length);imagePixels.set(frame.data);
     sourceCtx.putImageData(new ImageData(imagePixels,animation.width,animation.height),0,0);
@@ -112,7 +125,7 @@ async function singleFrameAnimation(file:File,info:ImageInfo,format:AnimationFor
     try{await svg.decode();}catch{URL.revokeObjectURL(url);throw new Error('This SVG could not be rendered by your browser.');}
     image=svg;width=info.width;height=info.height;
   }else{bitmap=await createImageBitmap(file);image=bitmap;width=bitmap.width;height=bitmap.height;}
-  try { const canvas=document.createElement('canvas');canvas.width=width;canvas.height=height;const ctx=canvas.getContext('2d');if(!ctx)throw new Error('Your browser could not start image processing.');ctx.drawImage(image,0,0);return {format,width,height,frames:[{data:ctx.getImageData(0,0,width,height).data,delay:100}],loopCount:0}; }
+  try { const canvas=createProcessingCanvas(width,height);const ctx=getProcessingContext(canvas);if(!ctx)throw new Error('Your browser could not start image processing.');ctx.drawImage(image,0,0);return {format,width,height,frames:[{data:ctx.getImageData(0,0,width,height).data,delay:100}],loopCount:0}; }
   finally {bitmap?.close();if(url)URL.revokeObjectURL(url);}
 }
 
@@ -140,11 +153,11 @@ export async function convert(file:File, info:ImageInfo, target:Format, opts:{qu
     try { await svgImage.decode(); image=svgImage; }
     catch { URL.revokeObjectURL(svgUrl); throw new Error('This SVG could not be rendered by your browser.'); }
   } else { bitmap=await createImageBitmap(file); image=bitmap; }
-  const canvas=document.createElement('canvas'); canvas.width=w; canvas.height=h;
-  const ctx=canvas.getContext('2d',{alpha:target!=='JPEG'}); if (!ctx) { bitmap?.close(); if(svgUrl)URL.revokeObjectURL(svgUrl); throw new Error('Your browser could not start image processing.'); }
+  const canvas=createProcessingCanvas(w,h);
+  const ctx=getProcessingContext(canvas,{alpha:target!=='JPEG'}); if (!ctx) { bitmap?.close(); if(svgUrl)URL.revokeObjectURL(svgUrl); throw new Error('Your browser could not start image processing.'); }
   if(target==='JPEG'){ctx.fillStyle=opts.background;ctx.fillRect(0,0,w,h);}
   ctx.drawImage(image,0,0,w,h); bitmap?.close(); if(svgUrl)URL.revokeObjectURL(svgUrl);
-  const blob=await new Promise<Blob>((resolve,reject)=>canvas.toBlob(b=>b?resolve(b):reject(new Error(`${target} encoding is unavailable in this browser.`)),MIME[target],opts.quality/100));
+  const blob=await canvasToBlob(canvas,MIME[target],opts.quality/100);
   if(blob.type!==MIME[target]) throw new Error(`${target} encoding is unavailable in this browser.`);
   return blob;
 }

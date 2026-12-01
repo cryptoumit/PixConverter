@@ -39,7 +39,7 @@ This document tracks what is implemented and verified, along with the remaining 
 ### 5. Verification completed
 
 - `npm run build` passes locally and with the GitHub Actions base path enabled.
-- `npm test` passes with 26 tests for raster and animation metadata, HEIF image-sequence detection, clipboard image filtering, bounded batch cancellation, resize calculations, animation budgets, ZIP entries, and ZIP CRC.
+- `npm test` passes with 28 tests for raster and animation metadata, HEIF image-sequence detection, clipboard image filtering, batch cancellation, worker routing, resize calculations, animation budgets, ZIP entries, and ZIP CRC.
 - A manual headless Chrome check passed for PNG/JPEG/WebP encoding and decoding, SVG inspection and rasterization, raster-to-SVG embedding, and rejection of unsafe SVG inputs.
 - The manual browser check also exposed and led to a fix for SVG decoding through `createImageBitmap` in Chrome.
 
@@ -76,6 +76,13 @@ This document tracks what is implemented and verified, along with the remaining 
 - Convert clipboard image blobs to local files and reuse the existing inspection and batch queue path.
 - Add tests for image type filtering, file naming, and text-only clipboard data.
 
+### 10. Web Worker conversion
+
+- Run compatible raster and animated conversions in a dedicated module worker using `OffscreenCanvas`.
+- Preserve a main-thread fallback for SVG and HEIC/HEIF jobs, animated-to-SVG conversion, and browsers without worker canvas support.
+- Keep batch progress and cancellation connected to worker results; active conversions finish and their results are discarded if cancelled.
+- Add worker-routing tests and pass headless Chrome smoke checks for raster-to-JPEG and animated GIF-to-APNG worker conversion.
+
 ## Remaining work
 
 ### MVP reliability
@@ -90,7 +97,6 @@ This document tracks what is implemented and verified, along with the remaining 
 - Animated AVIF, animated SVG, and formats beyond GIF, APNG, and WebP
 - TIFF and BMP
 - Guaranteed AVIF decode or encode across browsers
-- Web Worker processing
 - Genuine raster-to-vector tracing
 
 ## Definition of MVP readiness

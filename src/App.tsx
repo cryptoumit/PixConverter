@@ -2,6 +2,7 @@ import {useEffect,useRef,useState} from 'react';
 import {convert,ext,inspect,zipStore,type Format,type ImageInfo} from './converter';
 import {runBatch} from './batch';
 import {clipboardBlobToFile,filesFromPaste} from './clipboard';
+import {convertInWorker,shouldUseConversionWorker} from './workerConversion';
 type Item={id:string;file:File;info?:ImageInfo;status:'checking'|'ready'|'working'|'done'|'error'|'cancelled';result?:Blob;error?:string;outName?:string;outW?:number;outH?:number};
 const formats:Exclude<Format,'HEIC'>[]=['PNG','APNG','JPEG','WEBP','GIF','AVIF','SVG'];
 const fmtName=(f:Format)=>f==='JPEG'?'JPG':f;
@@ -60,7 +61,8 @@ export default function App(){
         if(!i.info){settle();return;}
         setItems(a=>a.map(x=>x.id===i.id?{...x,status:'working',error:undefined}:x));
         try{
-          const blob=await convert(i.file,i.info,target,{quality,width:Number(width)||0,height:Number(height)||0,keep,upscale,background});
+          const options={quality,width:Number(width)||0,height:Number(height)||0,keep,upscale,background};
+          const blob=shouldUseConversionWorker(i.info,target)?await convertInWorker(i.file,i.info,target,options):await convert(i.file,i.info,target,options);
           if(controller.signal.aborted){setItems(a=>a.map(x=>x.id===i.id?{...x,status:'cancelled',error:undefined}:x));settle();return;}
           const base=i.file.name.replace(/\.[^.]+$/,'');let outName=`${base}.${ext[target]}`;let outW=i.info.width,outH=i.info.height;
           if(target!=='SVG'){const s=Math.min(Number(width)?Number(width)/outW:Infinity,Number(height)?Number(height)/outH:Infinity,upscale?Infinity:1);if(Number.isFinite(s)&&s>0){outW=Math.max(1,Math.round(outW*s));outH=Math.max(1,Math.round(outH*s));}}
