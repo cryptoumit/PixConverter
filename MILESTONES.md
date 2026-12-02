@@ -94,9 +94,9 @@ This document tracks what is implemented and verified, along with the remaining 
 
 ### MVP reliability
 
-- Add repeatable browser integration tests to the project or CI. Current browser conversion checks were run manually and are not part of `npm test`.
+- Expand browser coverage beyond the Chromium smoke flow to include retry, cancellation, and failure isolation.
 - Add tests for SVG inspection/security, filename collisions, transparency/background behavior, and failure isolation across a batch.
-- Test the actual UI flows on desktop and mobile, including adding/removing files, retrying failures, downloads, and ZIP extraction.
+- Exercise the actual UI flows at desktop and mobile sizes, including adding/removing files and retrying failures.
 - Review object URL cleanup on all queue lifecycle paths and make sure large image failures release browser resources.
 
 ### Explicitly unsupported for now
@@ -108,4 +108,4 @@ This document tracks what is implemented and verified, along with the remaining 
 
 ## Definition of MVP readiness
 
-The current browser round-trip covers the codec layer, but it is a manual check rather than a committed automated browser test. The MVP is ready when the production build and unit tests pass, core conversions and batch download have repeatable browser coverage, and the interface has been exercised across desktop and mobile sizes. GitHub Pages deployment is verified.
+The Chromium browser test covers PNG import, worker-based WebP conversion, individual download, and reading converted files from the ZIP archive. The MVP is ready when the production build and unit tests pass, core conversions and batch download have repeatable browser coverage, and the interface has been exercised across desktop and mobile sizes. GitHub Pages deployment is verified.

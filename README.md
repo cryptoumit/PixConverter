@@ -42,7 +42,11 @@ npm run dev
 ```sh
 npm run build
 npm test
+npx playwright install chromium
+npm run test:e2e
 ```
+
+The browser test runs in Chromium and covers importing PNG files, worker-based WebP conversion, individual downloads, and reading converted files back from the ZIP download. GitHub Actions installs Chromium and runs both unit and browser tests before deployment.
 
 See [MILESTONES.md](MILESTONES.md) for completed work, verification status, and remaining MVP readiness tasks.
 

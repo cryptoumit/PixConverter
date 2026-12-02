@@ -10,6 +10,8 @@ PixConverter is a static, local-first image conversion utility built with React,
 - `npm run dev` — run the development server
 - `npm run build` — type-check and create the production build
 - `npm test` — run Vitest tests
+- `npx playwright install chromium` — install the browser for local end-to-end tests
+- `npm run test:e2e` — run browser tests against the production build (requires `npm run build` and Playwright Chromium)
 
 ## Architecture
 
