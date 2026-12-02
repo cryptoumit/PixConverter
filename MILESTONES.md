@@ -40,6 +40,7 @@ This document tracks what is implemented and verified, along with the remaining 
 
 - `npm run build` passes locally and with the GitHub Actions base path enabled.
 - `npm test` passes with 33 tests for raster and animation metadata, BMP decoding, HEIF image-sequence detection, clipboard image filtering, batch cancellation, worker routing, resize calculations, animation budgets, ZIP entries, and ZIP CRC.
+- Chromium Playwright tests cover core conversion and downloads, retry, cancellation, batch failure isolation, SVG safety, filename collisions, transparency, and JPEG background behavior.
 - A manual headless Chrome check passed for PNG/JPEG/WebP encoding and decoding, SVG inspection and rasterization, raster-to-SVG embedding, and rejection of unsafe SVG inputs.
 - The manual browser check also exposed and led to a fix for SVG decoding through `createImageBitmap` in Chrome.
 
@@ -94,7 +95,6 @@ This document tracks what is implemented and verified, along with the remaining 
 
 ### MVP reliability
 
-- Add tests for SVG inspection/security, filename collisions, and transparency/background behavior.
 - Exercise the actual UI flows at desktop and mobile sizes, including adding/removing files and retrying failures.
 - Review object URL cleanup on all queue lifecycle paths and make sure large image failures release browser resources.
 
@@ -107,4 +107,4 @@ This document tracks what is implemented and verified, along with the remaining 
 
 ## Definition of MVP readiness
 
-The Chromium browser tests cover PNG import, worker-based WebP conversion, individual and ZIP downloads, retry, cancellation, and per-file failure isolation. The MVP is ready when the production build and unit tests pass, core conversions and batch download have repeatable browser coverage, and the interface has been exercised across desktop and mobile sizes. GitHub Pages deployment is verified.
+The Chromium browser tests cover PNG import, worker-based WebP conversion, individual and ZIP downloads, retry, cancellation, per-file failure isolation, SVG safety, filename collisions, transparency, and JPEG background behavior. The MVP is ready when the production build and unit tests pass, core conversions and batch download have repeatable browser coverage, and the interface has been exercised across desktop and mobile sizes. GitHub Pages deployment is verified.

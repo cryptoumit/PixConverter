@@ -46,7 +46,7 @@ npx playwright install chromium
 npm run test:e2e
 ```
 
-Chromium browser tests cover PNG import, worker-based WebP conversion, individual and ZIP downloads, retrying a transient failure, cancelling a batch, and preserving successful output when another file fails. GitHub Actions installs Chromium and runs both unit and browser tests before deployment.
+Chromium browser tests cover PNG import, worker-based WebP conversion, individual and ZIP downloads, retry, cancellation, per-file batch failure isolation, SVG safety checks, duplicate output names, PNG transparency, and JPEG background compositing. GitHub Actions installs Chromium and runs both unit and browser tests before deployment.
 
 See [MILESTONES.md](MILESTONES.md) for completed work, verification status, and remaining MVP readiness tasks.
 

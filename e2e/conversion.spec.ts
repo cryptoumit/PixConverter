@@ -14,6 +14,21 @@ async function makePng(page: import('@playwright/test').Page) {
   return Buffer.from(dataUrl.split(',')[1], 'base64');
 }
 
+async function makeAlphaPng(page: import('@playwright/test').Page, transparent = false) {
+  const dataUrl = await page.evaluate((empty) => {
+    const canvas = document.createElement('canvas');
+    canvas.width = empty ? 8 : 2;
+    canvas.height = empty ? 8 : 1;
+    const context = canvas.getContext('2d')!;
+    if (!empty) {
+      context.fillStyle = '#22aa55';
+      context.fillRect(1, 0, 1, 1);
+    }
+    return canvas.toDataURL('image/png');
+  }, transparent);
+  return Buffer.from(dataUrl.split(',')[1], 'base64');
+}
+
 function svgFile(name: string, marker: string) {
   return {
     name,
@@ -56,6 +71,26 @@ function readStoredZipEntries(zip: Buffer) {
   return entries;
 }
 
+async function downloadBytes(download: import('@playwright/test').Download) {
+  const path = await download.path();
+  expect(path).not.toBeNull();
+  return readFile(path!);
+}
+
+async function readPixels(page: import('@playwright/test').Page, bytes: Buffer, mime: string) {
+  return page.evaluate(async ({ base64, type }) => {
+    const blob = await fetch(`data:${type};base64,${base64}`).then(response => response.blob());
+    const bitmap = await createImageBitmap(blob);
+    const canvas = document.createElement('canvas');
+    canvas.width = bitmap.width;
+    canvas.height = bitmap.height;
+    const context = canvas.getContext('2d')!;
+    context.drawImage(bitmap, 0, 0);
+    bitmap.close();
+    return Array.from(context.getImageData(0, 0, canvas.width, canvas.height).data);
+  }, { base64: bytes.toString('base64'), type: mime });
+}
+
 test('imports PNGs, converts through the worker, and downloads individual and ZIP results', async ({ page }) => {
   await page.addInitScript(() => {
     const NativeWorker = window.Worker;
@@ -88,9 +123,7 @@ test('imports PNGs, converts through the worker, and downloads individual and ZI
   await page.getByRole('button', { name: 'Download photo.webp' }).click();
   const individual = await individualDownload;
   expect(individual.suggestedFilename()).toBe('photo.webp');
-  const individualPath = await individual.path();
-  expect(individualPath).not.toBeNull();
-  const individualBytes = await readFile(individualPath!);
+  const individualBytes = await downloadBytes(individual);
   expect(individualBytes.subarray(0, 4).toString('ascii')).toBe('RIFF');
   expect(individualBytes.subarray(8, 12).toString('ascii')).toBe('WEBP');
 
@@ -98,7 +131,7 @@ test('imports PNGs, converts through the worker, and downloads individual and ZI
   await page.getByRole('button', { name: /Download all as ZIP/ }).click();
   const archive = await zipDownload;
   expect(archive.suggestedFilename()).toBe('pixconverter-images.zip');
-  const zipBytes = await readFile(await archive.path()!);
+  const zipBytes = await downloadBytes(archive);
   expect(zipBytes.readUInt32LE(0)).toBe(0x04034b50);
   const files = readStoredZipEntries(zipBytes);
   expect([...files.keys()].sort()).toEqual(['photo-copy.webp', 'photo.webp']);
@@ -164,4 +197,86 @@ test('keeps a successful file when another file in the batch fails', async ({ pa
   await expect(page.locator('.file-row').filter({ hasText: 'broken.svg' }).locator('.error-text')).toContainText('could not be rendered');
   await expect(page.getByRole('status')).toContainText('Conversion complete');
   await expect(page.getByRole('button', { name: /Download all as ZIP/ })).toContainText('1 files');
+});
+
+test('accepts safe SVG and rejects scripts, event handlers, and external references', async ({ page }) => {
+  await page.addInitScript(() => {
+    (window as Window & { __unsafeSvgRan?: boolean }).__unsafeSvgRan = false;
+  });
+  let externalRequests = 0;
+  await page.route('https://invalid.example/**', async route => {
+    externalRequests += 1;
+    await route.abort();
+  });
+  await page.goto('./');
+  await page.locator('input[type="file"]').setInputFiles([
+    svgFile('safe.svg', 'SAFE'),
+    { name: 'script.svg', mimeType: 'image/svg+xml', buffer: Buffer.from('<svg xmlns="http://www.w3.org/2000/svg" width="3" height="2"><script>window.__unsafeSvgRan=true</script></svg>') },
+    { name: 'handler.svg', mimeType: 'image/svg+xml', buffer: Buffer.from('<svg xmlns="http://www.w3.org/2000/svg" width="3" height="2" onload="window.__unsafeSvgRan=true"/>') },
+    { name: 'external.svg', mimeType: 'image/svg+xml', buffer: Buffer.from('<svg xmlns="http://www.w3.org/2000/svg" width="3" height="2"><image href="https://invalid.example/image.png" width="3" height="2"/></svg>') },
+  ]);
+
+  await expect(page.locator('.status.ready')).toHaveCount(1);
+  await expect(page.locator('.status.error')).toHaveCount(3);
+  await expect(page.locator('.file-row').filter({ hasText: 'script.svg' }).locator('.error-text')).toContainText('active or unsupported content');
+  await expect(page.locator('.file-row').filter({ hasText: 'handler.svg' }).locator('.error-text')).toContainText('references scripts or external content');
+  await expect(page.locator('.file-row').filter({ hasText: 'external.svg' }).locator('.error-text')).toContainText('references scripts or external content');
+  expect(await page.evaluate(() => (window as Window & { __unsafeSvgRan?: boolean }).__unsafeSvgRan)).toBe(false);
+  expect(externalRequests).toBe(0);
+});
+
+test('renames duplicate output filenames in the ZIP archive', async ({ page }) => {
+  await page.goto('./');
+  const png = await makePng(page);
+  await page.locator('input[type="file"]').setInputFiles([
+    { name: 'same.png', mimeType: 'image/png', buffer: png },
+    { name: 'same.png', mimeType: 'image/png', buffer: png },
+  ]);
+  await expect(page.locator('.status.ready')).toHaveCount(2);
+
+  await page.getByRole('button', { name: 'Convert 2 images' }).click();
+  await expect(page.locator('.status.done')).toHaveCount(2);
+  const zipDownload = page.waitForEvent('download');
+  await page.getByRole('button', { name: /Download all as ZIP/ }).click();
+  const entries = readStoredZipEntries(await downloadBytes(await zipDownload));
+  const names = [...entries.keys()].sort();
+  expect(names).toHaveLength(2);
+  expect(names.filter(name => name === 'same.webp')).toHaveLength(1);
+  expect(names.some(name => /^same-[a-z0-9]{4}\.webp$/.test(name))).toBe(true);
+});
+
+test('preserves PNG transparency and composites JPEG onto the selected background', async ({ page }) => {
+  await page.goto('./');
+  const alphaPng = await makeAlphaPng(page);
+  await page.locator('input[type="file"]').setInputFiles({ name: 'alpha.png', mimeType: 'image/png', buffer: alphaPng });
+  await expect(page.locator('.status.ready')).toHaveCount(1);
+  await page.getByLabel('Output format').selectOption('PNG');
+  await page.getByRole('button', { name: 'Convert 1 image' }).click();
+  await expect(page.locator('.status.done')).toHaveCount(1);
+  const pngDownload = page.waitForEvent('download');
+  await page.getByRole('button', { name: 'Download alpha.png' }).click();
+  const pngPixels = await readPixels(page, await downloadBytes(await pngDownload), 'image/png');
+  expect(pngPixels[3]).toBe(0);
+  expect(pngPixels[7]).toBe(255);
+
+  await page.getByRole('button', { name: 'Clear all' }).click();
+  const transparentPng = await makeAlphaPng(page, true);
+  await page.locator('input[type="file"]').setInputFiles({ name: 'background.png', mimeType: 'image/png', buffer: transparentPng });
+  await expect(page.locator('.status.ready')).toHaveCount(1);
+  await page.getByLabel('Output format').selectOption('JPEG');
+  await page.locator('#background').evaluate((element) => {
+    const input = element as HTMLInputElement;
+    Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value')?.set?.call(input, '#ff0000');
+    input.dispatchEvent(new Event('input', { bubbles: true }));
+    input.dispatchEvent(new Event('change', { bubbles: true }));
+  });
+  await page.getByRole('button', { name: 'Convert 1 image' }).click();
+  await expect(page.locator('.status.done')).toHaveCount(1);
+  const jpegDownload = page.waitForEvent('download');
+  await page.getByRole('button', { name: 'Download background.jpg' }).click();
+  const jpegPixels = await readPixels(page, await downloadBytes(await jpegDownload), 'image/jpeg');
+  expect(jpegPixels[0]).toBeGreaterThan(240);
+  expect(jpegPixels[1]).toBeLessThan(15);
+  expect(jpegPixels[2]).toBeLessThan(15);
+  expect(jpegPixels[3]).toBe(255);
 });
