@@ -40,7 +40,7 @@ This document tracks what is implemented and verified, along with the remaining 
 
 - `npm run build` passes locally and with the GitHub Actions base path enabled.
 - `npm test` passes with 33 tests for raster and animation metadata, BMP decoding, HEIF image-sequence detection, clipboard image filtering, batch cancellation, worker routing, resize calculations, animation budgets, ZIP entries, and ZIP CRC.
-- Chromium Playwright tests cover core conversion and downloads, retry, cancellation, batch failure isolation, SVG safety, filename collisions, transparency, and JPEG background behavior.
+- Chromium Playwright tests cover core conversion and downloads, retry, cancellation, batch failure isolation, SVG safety, filename collisions, transparency, JPEG background behavior, and preview cleanup on remove and clear.
 - A manual headless Chrome check passed for PNG/JPEG/WebP encoding and decoding, SVG inspection and rasterization, raster-to-SVG embedding, and rejection of unsafe SVG inputs.
 - The manual browser check also exposed and led to a fix for SVG decoding through `createImageBitmap` in Chrome.
 
@@ -96,7 +96,7 @@ This document tracks what is implemented and verified, along with the remaining 
 ### MVP reliability
 
 - Exercise the actual UI flows at desktop and mobile sizes, including adding/removing files and retrying failures.
-- Review object URL cleanup on all queue lifecycle paths and make sure large image failures release browser resources.
+- Add browser coverage for preview cleanup on unmount and check that large image failures release browser resources.
 
 ### Explicitly unsupported for now
 

@@ -280,3 +280,27 @@ test('preserves PNG transparency and composites JPEG onto the selected backgroun
   expect(jpegPixels[2]).toBeLessThan(15);
   expect(jpegPixels[3]).toBe(255);
 });
+
+test('revokes preview URLs when queue items are removed or cleared', async ({ page }) => {
+  await page.addInitScript(() => {
+    const nativeRevoke = URL.revokeObjectURL.bind(URL);
+    (window as Window & { __revokedPreviews?: string[] }).__revokedPreviews = [];
+    URL.revokeObjectURL = (url: string) => {
+      (window as Window & { __revokedPreviews: string[] }).__revokedPreviews.push(url);
+      nativeRevoke(url);
+    };
+  });
+  await page.goto('./');
+  const png = await makePng(page);
+  await page.locator('input[type="file"]').setInputFiles({ name: 'remove.png', mimeType: 'image/png', buffer: png });
+  await expect(page.locator('.status.ready')).toHaveCount(1);
+  const removePreview = await page.locator('.file-row img').getAttribute('src');
+  await page.getByRole('button', { name: 'Remove remove.png' }).click();
+  expect(await page.evaluate(() => (window as Window & { __revokedPreviews?: string[] }).__revokedPreviews)).toContain(removePreview);
+
+  await page.locator('input[type="file"]').setInputFiles({ name: 'clear.png', mimeType: 'image/png', buffer: png });
+  await expect(page.locator('.status.ready')).toHaveCount(1);
+  const clearPreview = await page.locator('.file-row img').getAttribute('src');
+  await page.getByRole('button', { name: 'Clear all' }).click();
+  expect(await page.evaluate(() => (window as Window & { __revokedPreviews?: string[] }).__revokedPreviews)).toContain(clearPreview);
+});

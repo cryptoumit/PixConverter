@@ -46,7 +46,7 @@ npx playwright install chromium
 npm run test:e2e
 ```
 
-Chromium browser tests cover PNG import, worker-based WebP conversion, individual and ZIP downloads, retry, cancellation, per-file batch failure isolation, SVG safety checks, duplicate output names, PNG transparency, and JPEG background compositing. GitHub Actions installs Chromium and runs both unit and browser tests before deployment.
+Chromium browser tests cover PNG import, worker-based WebP conversion, individual and ZIP downloads, retry, cancellation, per-file batch failure isolation, SVG safety checks, duplicate output names, PNG transparency, JPEG background compositing, and preview cleanup on remove and clear. GitHub Actions installs Chromium and runs both unit and browser tests before deployment.
 
 See [MILESTONES.md](MILESTONES.md) for completed work, verification status, and remaining MVP readiness tasks.
 
@@ -54,7 +54,10 @@ The production build is static and can be hosted on any static file host. There 
 
 ## Architecture
 
-- `src/App.tsx` implements importing, queue state, settings, conversion orchestration, and downloads.
+- `src/App.tsx` composes the import, queue, and conversion settings interface.
+- `src/hooks/useImageQueue.ts` inspects imported files and owns queue item and preview URL lifecycle.
+- `src/hooks/useConversion.ts` handles batch conversion orchestration, progress, cancellation, retry, and downloads.
+- `src/components/` contains the upload zone, image queue, conversion settings, progress and download panels, and shared icons.
 - `src/converter.ts` detects input formats, inspects SVG safely, performs normalized raster conversion, embeds raster images in SVG, and writes ZIP archives.
 - `src/animation.ts` parses animated format metadata, decodes/encodes GIF, APNG, and WebP frames, preserves timing and looping, and enforces animation resource limits.
 - `src/heic.ts` loads the separate local libheif assets on demand and decodes still HEIC/HEIF input for previews and conversion.
