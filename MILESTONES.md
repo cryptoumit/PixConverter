@@ -94,8 +94,7 @@ This document tracks what is implemented and verified, along with the remaining 
 
 ### MVP reliability
 
-- Expand browser coverage beyond the Chromium smoke flow to include retry, cancellation, and failure isolation.
-- Add tests for SVG inspection/security, filename collisions, transparency/background behavior, and failure isolation across a batch.
+- Add tests for SVG inspection/security, filename collisions, and transparency/background behavior.
 - Exercise the actual UI flows at desktop and mobile sizes, including adding/removing files and retrying failures.
 - Review object URL cleanup on all queue lifecycle paths and make sure large image failures release browser resources.
 
@@ -108,4 +107,4 @@ This document tracks what is implemented and verified, along with the remaining 
 
 ## Definition of MVP readiness
 
-The Chromium browser test covers PNG import, worker-based WebP conversion, individual download, and reading converted files from the ZIP archive. The MVP is ready when the production build and unit tests pass, core conversions and batch download have repeatable browser coverage, and the interface has been exercised across desktop and mobile sizes. GitHub Pages deployment is verified.
+The Chromium browser tests cover PNG import, worker-based WebP conversion, individual and ZIP downloads, retry, cancellation, and per-file failure isolation. The MVP is ready when the production build and unit tests pass, core conversions and batch download have repeatable browser coverage, and the interface has been exercised across desktop and mobile sizes. GitHub Pages deployment is verified.

@@ -14,6 +14,33 @@ async function makePng(page: import('@playwright/test').Page) {
   return Buffer.from(dataUrl.split(',')[1], 'base64');
 }
 
+function svgFile(name: string, marker: string) {
+  return {
+    name,
+    mimeType: 'image/svg+xml',
+    buffer: Buffer.from(`<svg xmlns="http://www.w3.org/2000/svg" width="3" height="2"><!--${marker}--><rect width="3" height="2" fill="#d24a66"/></svg>`),
+  };
+}
+
+async function installSvgDecodeBehavior(page: import('@playwright/test').Page, behavior: 'fail-once' | 'fail-marked') {
+  await page.addInitScript((mode) => {
+    const nativeDecode = HTMLImageElement.prototype.decode;
+    const attempts = new Map<string, number>();
+    HTMLImageElement.prototype.decode = async function () {
+      const source = await fetch(this.src).then(response => response.text()).catch(() => '');
+      const failOnce = mode === 'fail-once' && source.includes('RETRY_ONCE');
+      const failMarked = mode === 'fail-marked' && source.includes('ALWAYS_FAIL');
+      if (failMarked) throw new Error('Simulated SVG decode failure');
+      if (failOnce) {
+        const count = (attempts.get(source) ?? 0) + 1;
+        attempts.set(source, count);
+        if (count === 1) throw new Error('Simulated transient SVG decode failure');
+      }
+      return nativeDecode.call(this);
+    };
+  }, behavior);
+}
+
 function readStoredZipEntries(zip: Buffer) {
   const entries = new Map<string, Buffer>();
   let offset = 0;
@@ -79,4 +106,62 @@ test('imports PNGs, converts through the worker, and downloads individual and ZI
     expect(bytes.subarray(0, 4).toString('ascii')).toBe('RIFF');
     expect(bytes.subarray(8, 12).toString('ascii')).toBe('WEBP');
   }
+});
+
+test('retries a transient conversion failure from the queue', async ({ page }) => {
+  await installSvgDecodeBehavior(page, 'fail-once');
+  await page.goto('./');
+  await page.locator('input[type="file"]').setInputFiles(svgFile('retry.svg', 'RETRY_ONCE'));
+  await expect(page.locator('.status.ready')).toHaveCount(1);
+
+  await page.getByRole('button', { name: 'Convert 1 image' }).click();
+  await expect(page.locator('.status.error')).toHaveCount(1);
+  await expect(page.locator('.error-text').first()).toContainText('could not be rendered');
+  await page.getByRole('button', { name: 'Convert / retry 1 image' }).click();
+  await expect(page.locator('.status.done')).toHaveCount(1);
+});
+
+test('cancels active and queued conversions without reporting completed output', async ({ page }) => {
+  await page.addInitScript(() => {
+    const NativeWorker = window.Worker;
+    (window as Window & { __delayedWorkerPosts?: number }).__delayedWorkerPosts = 0;
+    window.Worker = class extends NativeWorker {
+      postMessage(message: unknown) {
+        (window as Window & { __delayedWorkerPosts: number }).__delayedWorkerPosts += 1;
+        window.setTimeout(() => super.postMessage(message), 1_000);
+      }
+    };
+  });
+  await page.goto('./');
+  const png = await makePng(page);
+  await page.locator('input[type="file"]').setInputFiles([
+    { name: 'first.png', mimeType: 'image/png', buffer: png },
+    { name: 'second.png', mimeType: 'image/png', buffer: png },
+    { name: 'queued.png', mimeType: 'image/png', buffer: png },
+  ]);
+  await expect(page.locator('.status.ready')).toHaveCount(3);
+
+  await page.getByRole('button', { name: 'Convert 3 images' }).click();
+  await page.waitForFunction(() => (window as Window & { __delayedWorkerPosts?: number }).__delayedWorkerPosts === 2);
+  await page.getByRole('button', { name: 'Cancel conversion' }).click();
+  await expect(page.getByRole('status')).toContainText('Conversion cancelled', { timeout: 10_000 });
+  await expect(page.locator('.status.cancelled')).toHaveCount(3);
+  await expect(page.locator('.status.done')).toHaveCount(0);
+});
+
+test('keeps a successful file when another file in the batch fails', async ({ page }) => {
+  await installSvgDecodeBehavior(page, 'fail-marked');
+  await page.goto('./');
+  await page.locator('input[type="file"]').setInputFiles([
+    svgFile('good.svg', 'OK'),
+    svgFile('broken.svg', 'ALWAYS_FAIL'),
+  ]);
+  await expect(page.locator('.status.ready')).toHaveCount(2);
+
+  await page.getByRole('button', { name: 'Convert 2 images' }).click();
+  await expect(page.locator('.status.done')).toHaveCount(1);
+  await expect(page.locator('.status.error')).toHaveCount(1);
+  await expect(page.locator('.file-row').filter({ hasText: 'broken.svg' }).locator('.error-text')).toContainText('could not be rendered');
+  await expect(page.getByRole('status')).toContainText('Conversion complete');
+  await expect(page.getByRole('button', { name: /Download all as ZIP/ })).toContainText('1 files');
 });
