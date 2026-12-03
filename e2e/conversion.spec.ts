@@ -347,3 +347,17 @@ test('switches between light and dark themes and remembers the selection', async
   await page.reload();
   await expect(root).toHaveAttribute('data-theme', nextTheme);
 });
+
+test('uses the supplied logo in the header and as the browser tab icon', async ({ page, request }) => {
+  await page.goto('./');
+  const logo = page.getByRole('img', { name: 'PixConverter' });
+  await expect(logo).toBeVisible();
+  await expect.poll(() => logo.evaluate(element => (element as HTMLImageElement).naturalWidth)).toBeGreaterThan(0);
+  expect(new URL(await logo.getAttribute('src')!, page.url()).pathname).toContain('/pixconverter-logo.png');
+
+  const faviconHref = await page.locator('link[rel="icon"]').getAttribute('href');
+  expect(faviconHref).toBe('./pixconverter-logo.png');
+  const faviconResponse = await request.get(new URL(faviconHref!, page.url()).toString());
+  expect(faviconResponse.ok()).toBe(true);
+  expect(faviconResponse.headers()['content-type']).toContain('image/png');
+});
