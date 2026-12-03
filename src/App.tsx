@@ -7,6 +7,7 @@ import type { QueueItem } from './queueTypes';
 import { ConversionSettings, type SettingsActions, type SettingsValues } from './components/ConversionSettings';
 import { Icon } from './components/Icon';
 import { ImageQueue } from './components/ImageQueue';
+import { ProductInfo } from './components/ProductInfo';
 import { UploadZone } from './components/UploadZone';
 
 export default function App() {
@@ -39,7 +40,7 @@ export default function App() {
     } catch {
       // Keep the selected theme for this session when storage is unavailable.
     }
-    document.querySelector('meta[name="theme-color"]')?.setAttribute('content', theme === 'dark' ? '#141a16' : '#f6f7f4');
+    document.querySelector('meta[name="theme-color"]')?.setAttribute('content', theme === 'dark' ? '#092b1d' : '#f7f9f6');
   }, [theme]);
 
   const pasteFromClipboard = async () => {
@@ -87,11 +88,21 @@ export default function App() {
   const doneCount = conversion.done.length;
   const downloadItem = (item: QueueItem) => conversion.download(item);
 
-  return <main className="shell">
-    <header className="topbar"><a className="brand" href="#"><img className="brand-logo" src={`${import.meta.env.BASE_URL}pixconverter-logo.png`} alt="PixConverter" /></a><div className="topbar-actions"><button className="theme-toggle" type="button" aria-label={`Switch to ${theme === 'dark' ? 'light' : 'dark'} mode`} aria-pressed={theme === 'dark'} onClick={() => setTheme(current => current === 'dark' ? 'light' : 'dark')}><Icon name={theme === 'dark' ? 'sun' : 'moon'} /></button><div className="local-pill"><Icon name="shield" /><span>Files stay on your device</span></div></div></header>
-    <section className="intro"><div><div className="eyebrow"><span className="live-dot" /> PRIVATE BY DESIGN</div><h1>Convert images.<br /><span>Keep them local.</span></h1><p>A simple, private workspace for your images. Nothing leaves your device.</p></div><div className="intro-art"><div className="art-halo" /><div className="art-card art-back"><i /><i /><i /></div><div className="art-card art-front"><div className="art-sun" /><div className="art-mountain" /><div className="art-mountain second" /></div><div className="art-badge"><Icon name="spark" /></div></div></section>
+  return <main className="shell" id="top">
+    <header className="topbar">
+      <a className="brand" href="#top" aria-label="PixConverter home"><img className="brand-logo" src={`${import.meta.env.BASE_URL}pixconverter-logo.png`} alt="PixConverter" /></a>
+      <nav className="main-nav" aria-label="Page navigation"><a href="#formats">Supported formats</a></nav>
+      <div className="topbar-actions">
+        <span className="local-pill"><Icon name="shield" /><span>Processed on this device</span></span>
+        <button className="theme-toggle" type="button" aria-label={`Switch to ${theme === 'dark' ? 'light' : 'dark'} mode`} aria-pressed={theme === 'dark'} onClick={() => setTheme(current => current === 'dark' ? 'light' : 'dark')}><Icon name={theme === 'dark' ? 'sun' : 'moon'} /></button>
+      </div>
+    </header>
+    <section className="intro" aria-labelledby="page-title">
+      <div className="intro-heading"><span className="eyebrow">IMAGE CONVERTER</span><h1 id="page-title">Convert images. <span>Keep them private.</span></h1></div>
+      <p>Convert and optimize images directly in your browser. Your files never leave your device.</p>
+    </section>
     <UploadZone pickerRef={pickerRef} onFiles={files => { void addFiles(files); }} onPasteImage={() => { void pasteFromClipboard(); }} />
-    <div className="workspace">
+    <div className="workspace" id="converter">
       <ImageQueue items={items} target={target} busy={conversion.busy} pickerRef={pickerRef} onRemove={removeItem} onDownload={downloadItem} onClear={clearItems} />
       <ConversionSettings
         items={items}
@@ -108,6 +119,7 @@ export default function App() {
         onDownloadZip={() => { void conversion.downloadZip(); }}
       />
     </div>
-    <footer><span>PixConverter <i>·</i> Made for your images</span><span>NO UPLOADS. NO ACCOUNTS. JUST CONVERT.</span></footer>
+    <ProductInfo />
+    <footer className="site-footer"><a href="#top">PixConverter</a><span>Images are processed locally in your browser.</span></footer>
   </main>;
 }

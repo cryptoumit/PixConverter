@@ -333,12 +333,12 @@ test('switches between light and dark themes and remembers the selection', async
 
   await toggle.click();
   await expect(root).toHaveAttribute('data-theme', nextTheme);
-  await expect(page.locator('.dropzone')).toHaveCSS('background-color', nextTheme === 'dark' ? 'rgb(26, 33, 28)' : 'rgb(251, 252, 250)');
+  await expect(page.locator('.dropzone')).toHaveCSS('background-color', nextTheme === 'dark' ? 'rgb(16, 54, 37)' : 'rgb(255, 255, 255)');
   await expect(toggle).toHaveAttribute('aria-pressed', String(nextTheme === 'dark'));
   await expect(toggle).toHaveAccessibleName(`Switch to ${initialTheme} mode`);
-  expect(await page.locator('meta[name="theme-color"]').getAttribute('content')).toBe(nextTheme === 'dark' ? '#141a16' : '#f6f7f4');
+  expect(await page.locator('meta[name="theme-color"]').getAttribute('content')).toBe(nextTheme === 'dark' ? '#092b1d' : '#f7f9f6');
   const pageBackground = await page.locator('html').evaluate(element => getComputedStyle(element).backgroundColor);
-  expect(pageBackground).toBe(nextTheme === 'dark' ? 'rgb(20, 26, 22)' : 'rgb(246, 247, 244)');
+  expect(pageBackground).toBe(nextTheme === 'dark' ? 'rgb(9, 43, 29)' : 'rgb(247, 249, 246)');
   for (const [text, surface] of [['.intro p', 'html'], ['.empty-state p', '.queue-panel'], ['.dropzone small', '.dropzone']]) {
     const contrast = await contrastRatio(page, text, surface);
     expect(contrast.ratio, `${text} against ${surface} in ${nextTheme} mode: ${contrast.foreground} on ${contrast.background}`).toBeGreaterThanOrEqual(4.5);
@@ -346,6 +346,27 @@ test('switches between light and dark themes and remembers the selection', async
 
   await page.reload();
   await expect(root).toHaveAttribute('data-theme', nextTheme);
+});
+
+test('keeps the compact workspace responsive without horizontal overflow', async ({ page }) => {
+  await page.goto('./');
+  const png = await makePng(page);
+  await page.locator('input[type="file"]').setInputFiles({ name: 'portrait-with-a-long-filename.png', mimeType: 'image/png', buffer: png });
+  await expect(page.locator('.status.ready')).toHaveCount(1);
+  for (const width of [1440, 1280, 1024, 768, 390, 320]) {
+    await page.setViewportSize({ width, height: 900 });
+    await expect.poll(() => page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
+    const columns = await page.locator('.workspace').evaluate(element => getComputedStyle(element).gridTemplateColumns);
+    if (width <= 767) expect(columns.trim().split(/\s+/)).toHaveLength(1);
+    else expect(columns.trim().split(/\s+/)).toHaveLength(2);
+    await expect(page.getByRole('button', { name: /Choose images/ })).toBeVisible();
+    await expect(page.getByRole('button', { name: 'Paste Image from Clipboard' })).toBeVisible();
+    await expect(page.locator('.file-name')).toBeVisible();
+    await expect(page.locator('.status.ready')).toBeVisible();
+    const rowBounds = await page.locator('.file-row').boundingBox();
+    expect(rowBounds).not.toBeNull();
+    expect(rowBounds!.x + rowBounds!.width).toBeLessThanOrEqual(width);
+  }
 });
 
 test('uses the supplied logo in the header and as the browser tab icon', async ({ page, request }) => {
