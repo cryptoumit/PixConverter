@@ -58,10 +58,11 @@ html[data-theme="dark"] button:focus-visible, html[data-theme="dark"] a:focus-vi
 ::selection { color: #092b1d; background: #a6e7ba; }
 
 .shell { width: min(100% - 64px, 1240px); margin: 0 auto; }
+.filter-defs { position: absolute; width: 0; height: 0; overflow: hidden; }
 .topbar { display: flex; min-height: 72px; align-items: center; justify-content: space-between; gap: 20px; border-bottom: 1px solid var(--border); }
 .brand { display: flex; flex: none; align-items: center; text-decoration: none; }
 .brand-logo { display: block; width: 105px; height: 70px; object-fit: contain; }
-html[data-theme="dark"] .brand-logo { border-radius: 4px; background: linear-gradient(135deg, #edf5ee 0%, #d8f0df 52%, #b8e4c3 100%); }
+html[data-theme="dark"] .brand-logo { filter: brightness(1.45); filter: url(#logo-dark-tone-lift); }
 .main-nav { margin-left: auto; }
 .main-nav a { color: var(--text-secondary); font-size: 12px; font-weight: 600; text-decoration: none; }
 .main-nav a:hover { color: var(--green); }
@@ -82,7 +83,8 @@ h1 span { color: var(--green-dark); }
 html[data-theme="dark"] h1 span { color: var(--mint); }
 .intro-description { max-width: 510px; margin: 12px 0 0; color: var(--text-muted); font-size: 13px; line-height: 1.55; }
 .hero-art { position: relative; width: 300px; aspect-ratio: 1.27; overflow: hidden; }
-.hero-art img { position: absolute; top: -20.6%; left: -112.5%; width: 222%; max-width: none; height: auto; }
+.hero-art img { position: absolute; top: -20.6%; left: -112.5%; width: 222%; max-width: none; height: auto; mix-blend-mode: multiply; }
+html[data-theme="dark"] .hero-art img { top: -20%; left: -65%; mix-blend-mode: normal; }
 
 .dropzone { display: grid; grid-template-columns: 40px minmax(0, 1fr) auto; align-items: center; gap: 16px; min-height: 118px; padding: 20px 24px; border: 1px dashed var(--border-strong); border-radius: 9px; background: var(--surface); transition: background-color .15s, border-color .15s; }
 .dropzone.dragging { border-color: var(--green); background: var(--surface-green); }

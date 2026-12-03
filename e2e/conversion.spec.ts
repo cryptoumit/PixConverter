@@ -325,7 +325,9 @@ test('switches between light and dark themes and remembers the selection', async
   const root = page.locator('html');
   const initialTheme = await root.getAttribute('data-theme');
   expect(initialTheme).toBe('dark');
-  expect(await page.locator('.brand-logo').evaluate(element => getComputedStyle(element).backgroundImage)).toContain('linear-gradient');
+  const darkLogoStyle = await page.locator('.brand-logo').evaluate(element => getComputedStyle(element));
+  expect(darkLogoStyle.filter).toContain('logo-dark-tone-lift');
+  expect(darkLogoStyle.backgroundColor).toBe('rgba(0, 0, 0, 0)');
   for (const [text, surface] of [['.intro p', 'html'], ['.empty-state p', '.queue-panel'], ['.dropzone small', '.dropzone']]) {
     const contrast = await contrastRatio(page, text, surface);
     expect(contrast.ratio, `${text} against ${surface} in ${initialTheme} mode: ${contrast.foreground} on ${contrast.background}`).toBeGreaterThanOrEqual(4.5);
@@ -388,5 +390,8 @@ test('uses the supplied logo in the header and as the browser tab icon', async (
   const hero = page.locator('.hero-art img');
   await expect(hero).toBeVisible();
   await expect.poll(() => hero.evaluate(element => (element as HTMLImageElement).naturalWidth)).toBeGreaterThan(0);
-  expect(new URL(await hero.getAttribute('src')!, page.url()).pathname).toContain('/images/pixconverter-hero.png');
+  expect(new URL(await hero.getAttribute('src')!, page.url()).pathname).toContain('/images/pixconverter-hero-dark.png');
+  await page.locator('.theme-toggle').click();
+  await expect.poll(() => hero.getAttribute('src')).toContain('/images/pixconverter-hero.png');
+  await expect.poll(() => hero.evaluate(element => (element as HTMLImageElement).naturalWidth)).toBeGreaterThan(0);
 });

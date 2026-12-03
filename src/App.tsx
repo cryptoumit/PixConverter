@@ -89,6 +89,7 @@ export default function App() {
   const downloadItem = (item: QueueItem) => conversion.download(item);
 
   return <main className="shell" id="top">
+    <svg className="filter-defs" aria-hidden="true"><defs><filter id="logo-dark-tone-lift" colorInterpolationFilters="sRGB"><feComponentTransfer><feFuncR type="gamma" amplitude="0.9" exponent="0.5" offset="0.17" /><feFuncG type="gamma" amplitude="0.9" exponent="0.5" offset="0.17" /><feFuncB type="gamma" amplitude="0.9" exponent="0.5" offset="0.17" /></feComponentTransfer></filter></defs></svg>
     <header className="topbar">
       <a className="brand" href="#top" aria-label="PixConverter home"><img className="brand-logo" src={`${import.meta.env.BASE_URL}pixconverter-logo.png`} alt="PixConverter" /></a>
       <nav className="main-nav" aria-label="Page navigation"><a href="#formats">Supported formats</a></nav>
@@ -102,7 +103,7 @@ export default function App() {
         <div className="intro-heading"><span className="eyebrow">IMAGE CONVERTER</span><h1 id="page-title">Convert images. <span>Keep them private.</span></h1></div>
         <p className="intro-description">Convert and optimize images directly in your browser. Your files never leave your device.</p>
       </div>
-      <div className="hero-art" aria-hidden="true"><img src={`${import.meta.env.BASE_URL}images/pixconverter-hero.png`} alt="" fetchPriority="high" /></div>
+      <div className="hero-art" aria-hidden="true"><img src={`${import.meta.env.BASE_URL}images/pixconverter-hero${theme === 'dark' ? '-dark' : ''}.png`} alt="" fetchPriority="high" /></div>
     </section>
     <UploadZone pickerRef={pickerRef} onFiles={files => { void addFiles(files); }} onPasteImage={() => { void pasteFromClipboard(); }} />
     <div className="workspace" id="converter">
