@@ -91,6 +91,19 @@ async function readPixels(page: import('@playwright/test').Page, bytes: Buffer, 
   }, { base64: bytes.toString('base64'), type: mime });
 }
 
+async function contrastRatio(page: import('@playwright/test').Page, textSelector: string, surfaceSelector: string) {
+  return page.evaluate(({ textSelector, surfaceSelector }) => {
+    const luminance = (color: string) => {
+      const channels = color.match(/[\d.]+/g)!.slice(0, 3).map(Number).map(value => value / 255).map(value => value <= 0.04045 ? value / 12.92 : ((value + 0.055) / 1.055) ** 2.4);
+      return 0.2126 * channels[0] + 0.7152 * channels[1] + 0.0722 * channels[2];
+    };
+    const foreground = getComputedStyle(document.querySelector(textSelector)!).color;
+    const background = getComputedStyle(document.querySelector(surfaceSelector)!).backgroundColor;
+    const values = [luminance(foreground), luminance(background)].sort((a, b) => b - a);
+    return { ratio: (values[0] + 0.05) / (values[1] + 0.05), foreground, background };
+  }, { textSelector, surfaceSelector });
+}
+
 test('imports PNGs, converts through the worker, and downloads individual and ZIP results', async ({ page }) => {
   await page.addInitScript(() => {
     const NativeWorker = window.Worker;
@@ -310,17 +323,26 @@ test('switches between light and dark themes and remembers the selection', async
   const root = page.locator('html');
   const initialTheme = await root.getAttribute('data-theme');
   expect(['light', 'dark']).toContain(initialTheme);
+  for (const [text, surface] of [['.intro p', 'html'], ['.empty-state p', '.queue-panel'], ['.dropzone small', '.dropzone']]) {
+    const contrast = await contrastRatio(page, text, surface);
+    expect(contrast.ratio, `${text} against ${surface} in ${initialTheme} mode: ${contrast.foreground} on ${contrast.background}`).toBeGreaterThanOrEqual(4.5);
+  }
   const nextTheme = initialTheme === 'dark' ? 'light' : 'dark';
   const toggle = page.locator('.theme-toggle');
   await expect(toggle).toHaveAccessibleName(`Switch to ${nextTheme} mode`);
 
   await toggle.click();
   await expect(root).toHaveAttribute('data-theme', nextTheme);
+  await expect(page.locator('.dropzone')).toHaveCSS('background-color', nextTheme === 'dark' ? 'rgb(26, 33, 28)' : 'rgb(251, 252, 250)');
   await expect(toggle).toHaveAttribute('aria-pressed', String(nextTheme === 'dark'));
   await expect(toggle).toHaveAccessibleName(`Switch to ${initialTheme} mode`);
   expect(await page.locator('meta[name="theme-color"]').getAttribute('content')).toBe(nextTheme === 'dark' ? '#141a16' : '#f6f7f4');
-  const pageBackground = await page.locator('body').evaluate(element => getComputedStyle(element).backgroundColor);
+  const pageBackground = await page.locator('html').evaluate(element => getComputedStyle(element).backgroundColor);
   expect(pageBackground).toBe(nextTheme === 'dark' ? 'rgb(20, 26, 22)' : 'rgb(246, 247, 244)');
+  for (const [text, surface] of [['.intro p', 'html'], ['.empty-state p', '.queue-panel'], ['.dropzone small', '.dropzone']]) {
+    const contrast = await contrastRatio(page, text, surface);
+    expect(contrast.ratio, `${text} against ${surface} in ${nextTheme} mode: ${contrast.foreground} on ${contrast.background}`).toBeGreaterThanOrEqual(4.5);
+  }
 
   await page.reload();
   await expect(root).toHaveAttribute('data-theme', nextTheme);
