@@ -18,7 +18,7 @@ export default function App() {
     } catch {
       // Storage can be disabled; the system preference still provides a default.
     }
-    return window.matchMedia?.('(prefers-color-scheme: dark)').matches ? 'dark' : 'light';
+    return 'dark';
   });
   const [target, setTarget] = useState<Format>('WEBP');
   const [quality, setQuality] = useState(82);

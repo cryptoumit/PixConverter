@@ -320,9 +320,12 @@ test('revokes preview URLs when queue items are removed or cleared', async ({ pa
 
 test('switches between light and dark themes and remembers the selection', async ({ page }) => {
   await page.goto('./');
+  await page.evaluate(() => localStorage.removeItem('pixconverter-theme'));
+  await page.reload();
   const root = page.locator('html');
   const initialTheme = await root.getAttribute('data-theme');
-  expect(['light', 'dark']).toContain(initialTheme);
+  expect(initialTheme).toBe('dark');
+  expect(await page.locator('.brand-logo').evaluate(element => getComputedStyle(element).backgroundImage)).toContain('linear-gradient');
   for (const [text, surface] of [['.intro p', 'html'], ['.empty-state p', '.queue-panel'], ['.dropzone small', '.dropzone']]) {
     const contrast = await contrastRatio(page, text, surface);
     expect(contrast.ratio, `${text} against ${surface} in ${initialTheme} mode: ${contrast.foreground} on ${contrast.background}`).toBeGreaterThanOrEqual(4.5);

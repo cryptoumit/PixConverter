@@ -61,6 +61,7 @@ html[data-theme="dark"] button:focus-visible, html[data-theme="dark"] a:focus-vi
 .topbar { display: flex; min-height: 72px; align-items: center; justify-content: space-between; gap: 20px; border-bottom: 1px solid var(--border); }
 .brand { display: flex; flex: none; align-items: center; text-decoration: none; }
 .brand-logo { display: block; width: 105px; height: 70px; object-fit: contain; }
+html[data-theme="dark"] .brand-logo { border-radius: 4px; background: linear-gradient(135deg, #edf5ee 0%, #d8f0df 52%, #b8e4c3 100%); }
 .main-nav { margin-left: auto; }
 .main-nav a { color: var(--text-secondary); font-size: 12px; font-weight: 600; text-decoration: none; }
 .main-nav a:hover { color: var(--green); }
