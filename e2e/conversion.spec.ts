@@ -381,4 +381,9 @@ test('uses the supplied logo in the header and as the browser tab icon', async (
   const faviconResponse = await request.get(new URL(faviconHref!, page.url()).toString());
   expect(faviconResponse.ok()).toBe(true);
   expect(faviconResponse.headers()['content-type']).toContain('image/png');
+
+  const hero = page.locator('.hero-art img');
+  await expect(hero).toBeVisible();
+  await expect.poll(() => hero.evaluate(element => (element as HTMLImageElement).naturalWidth)).toBeGreaterThan(0);
+  expect(new URL(await hero.getAttribute('src')!, page.url()).pathname).toContain('/images/pixconverter-hero.png');
 });

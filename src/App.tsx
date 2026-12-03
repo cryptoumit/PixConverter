@@ -98,8 +98,11 @@ export default function App() {
       </div>
     </header>
     <section className="intro" aria-labelledby="page-title">
-      <div className="intro-heading"><span className="eyebrow">IMAGE CONVERTER</span><h1 id="page-title">Convert images. <span>Keep them private.</span></h1></div>
-      <p>Convert and optimize images directly in your browser. Your files never leave your device.</p>
+      <div className="intro-copy">
+        <div className="intro-heading"><span className="eyebrow">IMAGE CONVERTER</span><h1 id="page-title">Convert images. <span>Keep them private.</span></h1></div>
+        <p className="intro-description">Convert and optimize images directly in your browser. Your files never leave your device.</p>
+      </div>
+      <div className="hero-art" aria-hidden="true"><img src={`${import.meta.env.BASE_URL}images/pixconverter-hero.png`} alt="" fetchPriority="high" /></div>
     </section>
     <UploadZone pickerRef={pickerRef} onFiles={files => { void addFiles(files); }} onPasteImage={() => { void pasteFromClipboard(); }} />
     <div className="workspace" id="converter">
