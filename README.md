@@ -17,6 +17,7 @@ PixConverter is deployed on GitHub Pages at [cryptoumit.github.io/PixConverter](
 - SVG rasterization and raster-to-SVG embedding
 - Per-file status, individual download, and ZIP download
 - Batch file-level progress and cancellation
+- Light and dark themes with a sun/moon toggle and saved preference
 
 Animated GIF, APNG, and WebP can be converted to one another or to still-image formats. Converting to a still format requires confirming that only the first frame will be used. BMP input supports uncompressed indexed and true-color Windows BMPs (1, 4, 8, 16, 24, and 32 bits per pixel) and 16/32-bit bitfield images; RLE-compressed BMPs are not supported. Still HEIC/HEIF input is decoded locally with libheif and can be converted to supported output formats; HEIC/HEIF output and image sequences are not supported. Animated AVIF input is detected but not supported; static AVIF decoding and encoding depend on browser support. GIF output is limited to 256 colors per frame and binary transparency. Animated AVIF output, TIFF, and other animation formats are not supported. SVG imports reject scripts, embedded active content, and external references. Raster-to-SVG wraps the original raster in an SVG with a data URI; it does not create vector paths or increase image resolution. SVG-to-SVG preserves the original SVG content after safety checks.
 

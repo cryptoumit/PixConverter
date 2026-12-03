@@ -7,6 +7,8 @@ const paths: Record<string, string> = {
   download: 'M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4 M7 10l5 5 5-5 M12 15V3',
   arrow: 'M7 7h10v10 M17 7 7 17',
   spark: 'M12 3v3 M12 18v3 M3 12h3 M18 12h3 M5.6 5.6l2.1 2.1 M16.3 16.3l2.1 2.1 M18.4 5.6l-2.1 2.1 M7.7 16.3l-2.1 2.1',
+  sun: 'M12 4v1 M12 19v1 M4 12h1 M19 12h1 M6.34 6.34l.71.71 M16.95 16.95l.71.71 M17.66 6.34l-.71.71 M7.05 16.95l-.71.71 M16 12a4 4 0 1 1-8 0 4 4 0 0 1 8 0Z',
+  moon: 'M20.5 14.5A8.5 8.5 0 0 1 9.5 3.5 8.5 8.5 0 1 0 20.5 14.5Z',
 };
 
 export function Icon({ name }: { name: string }) {

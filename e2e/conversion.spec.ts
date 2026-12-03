@@ -304,3 +304,24 @@ test('revokes preview URLs when queue items are removed or cleared', async ({ pa
   await page.getByRole('button', { name: 'Clear all' }).click();
   expect(await page.evaluate(() => (window as Window & { __revokedPreviews?: string[] }).__revokedPreviews)).toContain(clearPreview);
 });
+
+test('switches between light and dark themes and remembers the selection', async ({ page }) => {
+  await page.goto('./');
+  const root = page.locator('html');
+  const initialTheme = await root.getAttribute('data-theme');
+  expect(['light', 'dark']).toContain(initialTheme);
+  const nextTheme = initialTheme === 'dark' ? 'light' : 'dark';
+  const toggle = page.locator('.theme-toggle');
+  await expect(toggle).toHaveAccessibleName(`Switch to ${nextTheme} mode`);
+
+  await toggle.click();
+  await expect(root).toHaveAttribute('data-theme', nextTheme);
+  await expect(toggle).toHaveAttribute('aria-pressed', String(nextTheme === 'dark'));
+  await expect(toggle).toHaveAccessibleName(`Switch to ${initialTheme} mode`);
+  expect(await page.locator('meta[name="theme-color"]').getAttribute('content')).toBe(nextTheme === 'dark' ? '#141a16' : '#f6f7f4');
+  const pageBackground = await page.locator('body').evaluate(element => getComputedStyle(element).backgroundColor);
+  expect(pageBackground).toBe(nextTheme === 'dark' ? 'rgb(20, 26, 22)' : 'rgb(246, 247, 244)');
+
+  await page.reload();
+  await expect(root).toHaveAttribute('data-theme', nextTheme);
+});

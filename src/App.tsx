@@ -10,6 +10,15 @@ import { ImageQueue } from './components/ImageQueue';
 import { UploadZone } from './components/UploadZone';
 
 export default function App() {
+  const [theme, setTheme] = useState<'light' | 'dark'>(() => {
+    try {
+      const savedTheme = window.localStorage.getItem('pixconverter-theme');
+      if (savedTheme === 'light' || savedTheme === 'dark') return savedTheme;
+    } catch {
+      // Storage can be disabled; the system preference still provides a default.
+    }
+    return window.matchMedia?.('(prefers-color-scheme: dark)').matches ? 'dark' : 'light';
+  });
   const [target, setTarget] = useState<Format>('WEBP');
   const [quality, setQuality] = useState(82);
   const [width, setWidth] = useState('');
@@ -22,6 +31,16 @@ export default function App() {
   const pickerRef = useRef<HTMLInputElement>(null);
   const { items, updateItems, addFiles, removeItem, clearItems } = useImageQueue();
   const conversion = useConversion(items, updateItems, { target, quality, width, height, keep, upscale, background }, setNotice);
+
+  useEffect(() => {
+    document.documentElement.dataset.theme = theme;
+    try {
+      window.localStorage.setItem('pixconverter-theme', theme);
+    } catch {
+      // Keep the selected theme for this session when storage is unavailable.
+    }
+    document.querySelector('meta[name="theme-color"]')?.setAttribute('content', theme === 'dark' ? '#141a16' : '#f6f7f4');
+  }, [theme]);
 
   const pasteFromClipboard = async () => {
     setNotice('');
@@ -69,7 +88,7 @@ export default function App() {
   const downloadItem = (item: QueueItem) => conversion.download(item);
 
   return <main className="shell">
-    <header className="topbar"><a className="brand" href="#"><span className="brandmark"><Icon name="image" /></span><span>pix<span className="brand-light">converter</span></span></a><div className="local-pill"><Icon name="shield" /><span>Files stay on your device</span></div></header>
+    <header className="topbar"><a className="brand" href="#"><span className="brandmark"><Icon name="image" /></span><span>pix<span className="brand-light">converter</span></span></a><div className="topbar-actions"><button className="theme-toggle" type="button" aria-label={`Switch to ${theme === 'dark' ? 'light' : 'dark'} mode`} aria-pressed={theme === 'dark'} onClick={() => setTheme(current => current === 'dark' ? 'light' : 'dark')}><Icon name={theme === 'dark' ? 'sun' : 'moon'} /></button><div className="local-pill"><Icon name="shield" /><span>Files stay on your device</span></div></div></header>
     <section className="intro"><div><div className="eyebrow"><span className="live-dot" /> PRIVATE BY DESIGN</div><h1>Convert images.<br /><span>Keep them local.</span></h1><p>A simple, private workspace for your images. Nothing leaves your device.</p></div><div className="intro-art"><div className="art-halo" /><div className="art-card art-back"><i /><i /><i /></div><div className="art-card art-front"><div className="art-sun" /><div className="art-mountain" /><div className="art-mountain second" /></div><div className="art-badge"><Icon name="spark" /></div></div></section>
     <UploadZone pickerRef={pickerRef} onFiles={files => { void addFiles(files); }} onPasteImage={() => { void pasteFromClipboard(); }} />
     <div className="workspace">

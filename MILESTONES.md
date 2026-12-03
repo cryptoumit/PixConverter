@@ -41,6 +41,7 @@ This document tracks what is implemented and verified, along with the remaining 
 - `npm run build` passes locally and with the GitHub Actions base path enabled.
 - `npm test` passes with 33 tests for raster and animation metadata, BMP decoding, HEIF image-sequence detection, clipboard image filtering, batch cancellation, worker routing, resize calculations, animation budgets, ZIP entries, and ZIP CRC.
 - Chromium Playwright tests cover core conversion and downloads, retry, cancellation, batch failure isolation, SVG safety, filename collisions, transparency, JPEG background behavior, and preview cleanup on remove and clear.
+- The light/dark theme toggle uses moon/sun icons, follows the system preference by default, and persists the user's selection.
 - A manual headless Chrome check passed for PNG/JPEG/WebP encoding and decoding, SVG inspection and rasterization, raster-to-SVG embedding, and rejection of unsafe SVG inputs.
 - The manual browser check also exposed and led to a fix for SVG decoding through `createImageBitmap` in Chrome.
 
